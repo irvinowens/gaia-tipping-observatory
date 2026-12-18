@@ -1136,6 +1136,18 @@
   flex-shrink: 0;
 }
 
+.footer-legal {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ed-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ed-ink-muted);
+}
+
 /* --- Responsive Breakpoints --- */
 @media (max-width: 960px) {
   .hero-grid,

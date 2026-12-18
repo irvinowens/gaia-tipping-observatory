@@ -861,7 +861,7 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
             </>
           )}
 
-          <div style={{ paddingTop: 4, display: 'flex', justifyContent: 'center' }}>
+          <div style={{ paddingTop: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center' }}>
             <a
               href="https://antigravity.google/"
               target="_blank"
@@ -882,6 +882,10 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
               <img src="/antigravity-logo.svg" alt="Google Antigravity logo" width={15} height={15} />
               <span>Made and maintained with Antigravity</span>
             </a>
+            <div style={{ fontSize: 10.5, lineHeight: 1.45, color: 'var(--orb-text-muted)', padding: '0 6px' }}>
+              Copyright &copy; 2027 Irvin Owens Jr. Views expressed on this site are solely those of
+              Irvin Owens Jr. and do not represent the views of his employer.
+            </div>
           </div>
         </div>
       </aside>
