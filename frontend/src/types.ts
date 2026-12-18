@@ -2,6 +2,7 @@ export interface TippingForecast {
   expected_tipping_quarter: string;
   modal_tipping_quarter: string;
   median_tipping_quarter: string;
+  bma_median_tipping_quarter?: string;
   ci90_low: string;
   ci90_high: string;
   expected_quarters_ahead: number | null;
@@ -10,10 +11,16 @@ export interface TippingForecast {
   prob_5yr: number;
   prob_10yr: number;
   prob_25yr: number;
+  prob_5yr_h1_conditional?: number;
+  prob_10yr_h1_conditional?: number;
+  prob_25yr_h1_conditional?: number;
   alert_certainty_5yr: number;
   alert_certainty_10yr: number;
   alert_tier: 'CRITICAL' | 'WARNING' | 'ADVISORY' | 'WATCH';
+  evidence_basis?: string;
+  csd_supported?: boolean;
   log_bf10: number;
+  log_bf10_note?: string;
   p_critical_vs_red_noise: number;
   multi_channel_convergence: number;
   mechanism_attribution: {
@@ -37,7 +44,7 @@ export interface TippingForecast {
     pmf: number[];
     cdf: number[];
   };
-  online_learning_curve: Array<{
+  online_learning_curve?: Array<{
     quarters_ingested: number;
     rolling_rmse: number;
     mean_nis: number;
@@ -72,7 +79,7 @@ export interface DispersionSnapshot {
   mean_col: number;
   nh_fraction: number;
   sh_fraction: number;
-  puffs: Array<[number, number, number, number]>; // [lat, lon, alt_km, radius_km]
+  puffs: Array<[number, number, number, number]>;
   sfc_grid: number[][];
   col_grid: number[][];
 }
@@ -94,6 +101,10 @@ export interface TippingElement {
   short_name: string;
   region: string;
   biome: string;
+  tipping_regime_type?: string;
+  regime_label?: string;
+  tau_rise_yr?: number;
+  tau_decay_yr?: number;
   center_lat: number;
   center_lon: number;
   radius_km: number;
@@ -143,6 +154,8 @@ export interface AlertItem {
   prob_10yr: number;
   certainty_score: number;
   log_bf10: number;
+  csd_supported?: boolean;
+  evidence_basis?: string;
   peak_release_GtCO2e_yr: number;
   dT_25yr_C: number;
   dT_arctic_25yr_C: number;
@@ -165,6 +178,7 @@ export interface GlobalState {
     latest_n2o_gl_quarter: string;
     latest_sf6_gl_ppt: number;
     latest_global_dT_pi_C: number;
+    trailing_5yr_global_dT_pi_C?: number;
     latest_global_dT_quarter: string;
     n_regional_elements: number;
   };
@@ -197,6 +211,7 @@ export interface BenchmarkData {
     auroc: number;
     colored_noise_fpr_pct: number;
     r_tipping_recall_pct: number;
+    out_of_model_ode_recall_pct?: number;
     brier_5yr: number;
     quarter_mae: number;
   }>;
@@ -204,11 +219,120 @@ export interface BenchmarkData {
     true_stable_lambda: number;
     estimated_2d_ou_lambda: number;
     estimated_forcing_gamma: number;
-    non_markov_curvature: number;
+    non_markov_curvature?: number;
   };
   online_learning_curve: Array<{
     quarters_observed: number;
     quarter_mae: number | null;
     brier_10yr: number | null;
   }>;
+}
+
+export interface HabitabilityRegime {
+  regime: string;
+  p_habitability: number;
+  p_habitability_pct: number;
+  p_thermal_niche_pct: number;
+  p_no_cascade_pct: number;
+  threshold_sensitivity_pct: {
+    lt_175C_2100: number;
+    lt_200C_paris_2100: number;
+    lt_210C_hab_2100: number;
+    lt_225C_2100: number;
+  };
+  p_paris_lt20_pct: number;
+  p_strong_stabilization_lt175_pct: number;
+  p_severe_tail_gt3C_pct: number;
+  median_peak_dT_C: number;
+  ci90_peak_dT_C: [number, number];
+  median_2100_dT_C: number;
+  mean_tipping_dT_C: number;
+  mean_core_biomes_collapsed: number;
+  trajectory_years: number[];
+  trajectory_median_dT: number[];
+  trajectory_p10_dT: number[];
+  trajectory_p90_dT: number[];
+}
+
+export interface HabitabilityIndex {
+  model_version: string;
+  quarter_label: string;
+  updated_utc: string;
+  n_monte_carlo_trials: number;
+  headline_probability_pct: number;
+  structural_range_pct: [number, number];
+  definition: string;
+  central: HabitabilityRegime;
+  prior_regimes: {
+    high_friction_pessimistic: HabitabilityRegime;
+    central_structured_prior: HabitabilityRegime;
+    accelerated_cooperation: HabitabilityRegime;
+  };
+  counterfactuals: {
+    human_only: HabitabilityRegime;
+    no_tipping_feedback: HabitabilityRegime;
+    optimistic_ai_stalled_governance: HabitabilityRegime;
+  };
+  attribution: {
+    human_biological_only_pct: number;
+    bio_plus_synthetic_net_lift_pp: number;
+    natural_tipping_cascade_drag_pp: number;
+    no_tipping_counterfactual_pct: number;
+    optimistic_ai_stalled_gov_pct: number;
+    note: string;
+    components: Array<{
+      label: string;
+      value_pp: number;
+      direction: 'baseline' | 'positive' | 'negative';
+      detail: string;
+    }>;
+  };
+  live_signals_snapshot: {
+    co2_ppm: number;
+    co2_mlo_ppm: number;
+    co2_quarter: string;
+    ch4_ppb: number;
+    ch4_quarter: string;
+    n2o_ppb: number;
+    n2o_quarter: string;
+    sf6_ppt: number;
+    trailing_5yr_dT_C: number;
+    latest_quarter_dT_C: number;
+    latest_quarter: string;
+    alerts_critical: number;
+    alerts_warning: number;
+    alerts_advisory: number;
+  };
+  epistemic_caveat: string;
+}
+
+export interface QuarterlyDispatch {
+  quarter_label: string;
+  published_date: string;
+  kicker: string;
+  headline: string;
+  dek: string;
+  byline: string;
+  reading_time_min: number;
+  lead_paragraph: string;
+  sections: Array<{
+    heading: string;
+    paragraphs: string[];
+    callout?: { title: string; body: string };
+  }>;
+  founder_note: {
+    kicker: string;
+    quote: string;
+    context: string;
+  };
+  glossary: Array<{ term: string; definition: string }>;
+  editors_signoff?: string;
+}
+
+export interface PaperDocument {
+  id: string;
+  badge: string;
+  shortTitle: string;
+  filename: string;
+  markdown: string;
 }

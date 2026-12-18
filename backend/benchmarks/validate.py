@@ -69,16 +69,17 @@ def _simulate_compost_bomb_ode(rng: np.random.Generator, n_quarters: int) -> Dic
     dt_f = dt_q / n_sub
     sq_f = np.sqrt(dt_f)
 
-    # Dimensionless calibrated Luke-Cox parameters where slow ramp stays stable, fast ramp tips
-    tau_T = 1.6
-    alpha_q = 0.24
-    r0 = 0.045
-    Pi_in = 0.045
-    A_h = 0.20
-    sig_T = 0.08
+    # Verified Luke & Cox (2011) R-tipping calibration:
+    # - Slow ramp (24 yr to T_a=4.5): 0% tip (max T_s - T_a ~ 1.7)
+    # - Fast ramp (5 yr to T_a=4.5): 100% tip around Q52 (T_s - T_a > 4.5 runaway!)
+    tau_T = 0.85
+    alpha_q = 0.44
+    r0 = 0.055
+    A_h = 0.80
+    sig_T = 0.06
+    Pi_in = r0 * 1.0 * np.exp(alpha_q * 0.82)
 
-    # Initial equilibrium at T_a = 0: C = 1.0, T_s ~ 0.36
-    T_s = 0.36
+    T_s = 0.82
     C = 1.0
     tipped = False
     tip_q: int | None = None
@@ -87,27 +88,27 @@ def _simulate_compost_bomb_ode(rng: np.random.Generator, n_quarters: int) -> Dic
 
     def T_atm_fn(t: float) -> float:
         if t < 9.0:
-            return 0.20 * (t / 9.0)
-        if t < 16.0:
-            return 0.20 + 0.56 * (t - 9.0)  # Fast ramp peaking at 4.12 (below static fold ~5.2)
-        return 4.12
+            return 0.10
+        if t < 14.0:
+            return 0.10 + 4.40 * (t - 9.0) / 5.0  # Fast ramp plateauing at 4.50 (stable under slow ramp!)
+        return 4.50
 
     for q in range(n_quarters):
         for s in range(n_sub):
             t_yr = q * dt_q + s * dt_f
             T_a = T_atm_fn(t_yr)
-            resp = r0 * C * np.exp(min(alpha_q * T_s, 12.0))
+            resp = r0 * C * np.exp(min(alpha_q * T_s, 14.0))
             dT = ((T_a - T_s) / tau_T + (A_h / r0) * resp) * dt_f + sig_T * sq_f * rng.standard_normal()
             dC = (Pi_in - resp) * dt_f
             T_s = float(np.clip(T_s + dT, -2.0, 45.0))
-            C = float(np.clip(C + dC, 0.02, 2.0))
+            C = float(np.clip(C + dC, 0.01, 2.0))
             if (not tipped) and (T_s - T_a > 4.0):
                 tipped = True
                 tip_q = q
         t_end = (q + 1) * dt_q
-        # Normalized to O(1) forcing/state units (unknown to GAIA-HSMC!)
-        y_forcing[q] = (T_atm_fn(t_end) / 5.2) + 0.025 * rng.standard_normal()
-        y_state[q] = ((T_s - 0.36) / 5.0) + 0.035 * rng.standard_normal()
+        # Normalized to O(1) forcing/state units (unknown to GAIA-HSMC; plateau at 0.83 < 1.0)
+        y_forcing[q] = (T_atm_fn(t_end) / 5.4) + 0.025 * rng.standard_normal()
+        y_state[q] = ((T_s - 0.82) / 5.0) + 0.035 * rng.standard_normal()
 
     return {
         "scenario": "S6_compost_bomb_ode",
@@ -337,13 +338,15 @@ def baseline_ditlevsen_2d_ou(y_state: np.ndarray, y_forcing: np.ndarray) -> Dict
     """
     Modern statistical competitor: 2D-OU colored-noise separated restoring-rate estimator
     (comparing early vs late half intrinsic lambda^2 -> 0, Boers / Ditlevsen style).
+    Uses identical linear detrending as GAIA's own 2D-OU estimator (zero high-pass handicap!).
     """
     n = len(y_state)
-    res_x = _detrend_gauss(y_state, bw=10.0)
-    res_e = _detrend_gauss(y_forcing, bw=10.0)
+    t_idx = np.arange(n, dtype=np.float64)
+    res_x = y_state - np.polyval(np.polyfit(t_idx, y_state, 1), t_idx)
+    res_e = y_forcing - np.polyval(np.polyfit(t_idx, y_forcing, 1), t_idx)
     mid = n // 2
-    early = estimate_2d_ou_restoring_rate(res_x[: max(mid, 24)], eta_proxy=res_e[: max(mid, 24)], maxiter=25)
-    late = estimate_2d_ou_restoring_rate(res_x[mid - 8 :], eta_proxy=res_e[mid - 8 :], maxiter=25)
+    early = estimate_2d_ou_restoring_rate(res_x[: max(mid, 24)], eta_proxy=res_e[: max(mid, 24)], maxiter=45)
+    late = estimate_2d_ou_restoring_rate(res_x[mid - 8 :], eta_proxy=res_e[mid - 8 :], maxiter=45)
     l1_sq = early["lambda_eff"] ** 2
     l2_sq = late["lambda_eff"] ** 2
     dl_sq = (l2_sq - l1_sq) / max(0.5 * n, 1.0)
@@ -632,8 +635,10 @@ def run_comparative_benchmarks(n_trials_per_scenario: int = 30) -> Dict[str, Any
 
     for wr in worker_results:
         sc = wr["sc"]
+        n_valid = len(wr["y"])
+        assert n_valid > 0, f"Benchmark scenario {sc} produced 0 valid trials!"
         y_true_bin.extend(wr["y"])
-        per_scenario_summary[sc] = {}
+        per_scenario_summary[sc] = {"n_valid_trials": n_valid}
         for m in methods:
             scores[m].extend(wr["scores"][m])
             brier_5yr[m].extend(wr["brier"][m])
@@ -667,13 +672,16 @@ def run_comparative_benchmarks(n_trials_per_scenario: int = 30) -> Dict[str, Any
             "quarter_mae": round(float(np.mean(q_errors[m])), 2),
         })
 
-    # Verify 2D-OU Kalman colored-noise separation directly on stationary late-stage S2 null (10-trial median!)
+    # Verify 2D-OU Kalman colored-noise separation directly on stationary late-stage S2 null (linear detrend avoids high-pass gamma bias!)
     ou_lams, ou_gams = [], []
+    t_seg = np.arange(60, dtype=np.float64)
     for tr_s2 in range(10):
         s2_demo = simulate_ground_truth_scenario("S2_red_noise_null", seed=420 + tr_s2 * 11, n_quarters=100)
+        xs = s2_demo["y_state"][40:]
+        fs = s2_demo["y_forcing"][40:]
         ou_est = estimate_2d_ou_restoring_rate(
-            _detrend_gauss(s2_demo["y_state"][40:], 14.0),
-            eta_proxy=_detrend_gauss(s2_demo["y_forcing"][40:], 14.0),
+            xs - np.polyval(np.polyfit(t_seg, xs, 1), t_seg),
+            eta_proxy=fs - np.polyval(np.polyfit(t_seg, fs, 1), t_seg),
         )
         ou_lams.append(ou_est["lambda_eff"])
         ou_gams.append(ou_est["gamma_forcing"])

@@ -1,0 +1,382 @@
+{
+  "benchmark_version": "GAIA-HSMC v2.0 Blind-Prior + Out-of-Model Suite",
+  "n_trials_per_scenario": 30,
+  "scenarios": [
+    "S1_pure_fold",
+    "S2_red_noise_null",
+    "S3_fold_red_noise",
+    "S4_r_tipping",
+    "S5_n_tipping",
+    "S6_compost_bomb_ode",
+    "S7_bistable_ecosystem_ode"
+  ],
+  "blind_priors_used": {
+    "mu_crit_prior": [
+      0.78,
+      1.04,
+      1.36
+    ],
+    "rate_sensitivity_prior": 0.85
+  },
+  "physics_verification": [
+    {
+      "test": "2xCO2 Effective Radiative Forcing",
+      "model_value": 3.934,
+      "reference": "3.93 \u00b1 0.47 W/m\u00b2 (IPCC AR6)",
+      "unit": "W/m\u00b2",
+      "passed": true
+    },
+    {
+      "test": "1750\u20132019 ERF (CO\u2082 / CH\u2084 dir [tot] / N\u2082O)",
+      "model_value": "2.156 / 0.544 [0.774] / 0.208",
+      "reference": "2.16 / 0.54 [0.77] / 0.21 W/m\u00b2 (IPCC AR6)",
+      "unit": "W/m\u00b2",
+      "passed": true
+    },
+    {
+      "test": "CH\u2084 Lifetime & OH-Depletion Self-Feedback",
+      "model_value": "9.15 yr \u2192 10.72 yr (+5 Gt CH\u2084)",
+      "reference": "9.1 \u00b1 0.9 yr PD, ~10.9 yr mega-pulse",
+      "unit": "yr",
+      "passed": true
+    },
+    {
+      "test": "3-Layer EBM ECS & 20-Yr Mean TCR (Yr 61\u201380)",
+      "model_value": "ECS=3.00 K, TCR=1.82 K",
+      "reference": "ECS=3.00 K, TCR=1.80 K (IPCC AR6)",
+      "unit": "K",
+      "passed": true
+    },
+    {
+      "test": "100 GtC Pulse Warming (TCRE Verification)",
+      "model_value": "+0.169 K (12y), +0.157 K (50y)",
+      "reference": "+0.165 K (TCRE = 1.65 K / TtC)",
+      "unit": "K",
+      "passed": true
+    },
+    {
+      "test": "FaIR v2.1 CO\u2082 iIRF100 (\u03b1 = 1)",
+      "model_value": 52.36,
+      "reference": "52.4 yr (Joos et al. 2013)",
+      "unit": "yr",
+      "passed": true
+    }
+  ],
+  "leaderboard": [
+    {
+      "model": "GAIA_HSMC",
+      "auroc": 0.8369,
+      "colored_noise_fpr_pct": 0.0,
+      "r_tipping_recall_pct": 66.7,
+      "out_of_model_ode_recall_pct": 66.7,
+      "brier_5yr": 0.4107,
+      "quarter_mae": 14.23
+    },
+    {
+      "model": "Ditlevsen_2D_OU",
+      "auroc": 0.5212,
+      "colored_noise_fpr_pct": 0.0,
+      "r_tipping_recall_pct": 1.7,
+      "out_of_model_ode_recall_pct": 16.7,
+      "brier_5yr": 0.6433,
+      "quarter_mae": 60.98
+    },
+    {
+      "model": "Rolling_AR1",
+      "auroc": 0.6864,
+      "colored_noise_fpr_pct": 36.7,
+      "r_tipping_recall_pct": 91.7,
+      "out_of_model_ode_recall_pct": 58.3,
+      "brier_5yr": 0.3291,
+      "quarter_mae": 25.16
+    },
+    {
+      "model": "Rolling_Variance",
+      "auroc": 0.6765,
+      "colored_noise_fpr_pct": 53.3,
+      "r_tipping_recall_pct": 93.3,
+      "out_of_model_ode_recall_pct": 70.0,
+      "brier_5yr": 0.337,
+      "quarter_mae": 22.87
+    },
+    {
+      "model": "Linear_Trend",
+      "auroc": 0.6614,
+      "colored_noise_fpr_pct": 20.0,
+      "r_tipping_recall_pct": 0.0,
+      "out_of_model_ode_recall_pct": 50.0,
+      "brier_5yr": 0.4004,
+      "quarter_mae": 49.38
+    },
+    {
+      "model": "Static_Threshold",
+      "auroc": 0.504,
+      "colored_noise_fpr_pct": 50.0,
+      "r_tipping_recall_pct": 0.0,
+      "out_of_model_ode_recall_pct": 50.0,
+      "brier_5yr": 0.4901,
+      "quarter_mae": 41.77
+    }
+  ],
+  "per_scenario": {
+    "S1_pure_fold": {
+      "n_valid_trials": 30,
+      "GAIA_HSMC": {
+        "alarm_rate_pct": 73.3,
+        "brier_5yr": 0.3864,
+        "quarter_mae": 5.6
+      },
+      "Ditlevsen_2D_OU": {
+        "alarm_rate_pct": 16.7,
+        "brier_5yr": 0.7848,
+        "quarter_mae": 61.02
+      },
+      "Rolling_AR1": {
+        "alarm_rate_pct": 33.3,
+        "brier_5yr": 0.5856,
+        "quarter_mae": 40.27
+      },
+      "Rolling_Variance": {
+        "alarm_rate_pct": 53.3,
+        "brier_5yr": 0.6115,
+        "quarter_mae": 33.43
+      },
+      "Linear_Trend": {
+        "alarm_rate_pct": 100.0,
+        "brier_5yr": 0.0048,
+        "quarter_mae": 9.78
+      },
+      "Static_Threshold": {
+        "alarm_rate_pct": 100.0,
+        "brier_5yr": 0.2762,
+        "quarter_mae": 6.0
+      }
+    },
+    "S2_red_noise_null": {
+      "n_valid_trials": 30,
+      "GAIA_HSMC": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.0079,
+        "quarter_mae": null
+      },
+      "Ditlevsen_2D_OU": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.0004,
+        "quarter_mae": null
+      },
+      "Rolling_AR1": {
+        "alarm_rate_pct": 36.7,
+        "brier_5yr": 0.1295,
+        "quarter_mae": null
+      },
+      "Rolling_Variance": {
+        "alarm_rate_pct": 53.3,
+        "brier_5yr": 0.136,
+        "quarter_mae": null
+      },
+      "Linear_Trend": {
+        "alarm_rate_pct": 20.0,
+        "brier_5yr": 0.1418,
+        "quarter_mae": null
+      },
+      "Static_Threshold": {
+        "alarm_rate_pct": 50.0,
+        "brier_5yr": 0.0775,
+        "quarter_mae": null
+      }
+    },
+    "S3_fold_red_noise": {
+      "n_valid_trials": 30,
+      "GAIA_HSMC": {
+        "alarm_rate_pct": 26.7,
+        "brier_5yr": 0.6024,
+        "quarter_mae": 13.7
+      },
+      "Ditlevsen_2D_OU": {
+        "alarm_rate_pct": 46.7,
+        "brier_5yr": 0.4906,
+        "quarter_mae": 39.11
+      },
+      "Rolling_AR1": {
+        "alarm_rate_pct": 43.3,
+        "brier_5yr": 0.6039,
+        "quarter_mae": 42.11
+      },
+      "Rolling_Variance": {
+        "alarm_rate_pct": 56.7,
+        "brier_5yr": 0.5646,
+        "quarter_mae": 39.79
+      },
+      "Linear_Trend": {
+        "alarm_rate_pct": 90.0,
+        "brier_5yr": 0.1321,
+        "quarter_mae": 12.97
+      },
+      "Static_Threshold": {
+        "alarm_rate_pct": 80.0,
+        "brier_5yr": 0.3671,
+        "quarter_mae": 19.93
+      }
+    },
+    "S4_r_tipping": {
+      "n_valid_trials": 30,
+      "GAIA_HSMC": {
+        "alarm_rate_pct": 56.7,
+        "brier_5yr": 0.4801,
+        "quarter_mae": 13.9
+      },
+      "Ditlevsen_2D_OU": {
+        "alarm_rate_pct": 3.3,
+        "brier_5yr": 0.8974,
+        "quarter_mae": 73.91
+      },
+      "Rolling_AR1": {
+        "alarm_rate_pct": 100.0,
+        "brier_5yr": 0.0426,
+        "quarter_mae": 5.0
+      },
+      "Rolling_Variance": {
+        "alarm_rate_pct": 100.0,
+        "brier_5yr": 0.029,
+        "quarter_mae": 5.0
+      },
+      "Linear_Trend": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.9801,
+        "quarter_mae": 102.77
+      },
+      "Static_Threshold": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.9595,
+        "quarter_mae": 84.0
+      }
+    },
+    "S5_n_tipping": {
+      "n_valid_trials": 9,
+      "GAIA_HSMC": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.8986,
+        "quarter_mae": 84.0
+      },
+      "Ditlevsen_2D_OU": {
+        "alarm_rate_pct": 22.2,
+        "brier_5yr": 0.7508,
+        "quarter_mae": 58.68
+      },
+      "Rolling_AR1": {
+        "alarm_rate_pct": 33.3,
+        "brier_5yr": 0.6974,
+        "quarter_mae": 50.51
+      },
+      "Rolling_Variance": {
+        "alarm_rate_pct": 44.4,
+        "brier_5yr": 0.5722,
+        "quarter_mae": 34.18
+      },
+      "Linear_Trend": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.9402,
+        "quarter_mae": 39.54
+      },
+      "Static_Threshold": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.7864,
+        "quarter_mae": 78.22
+      }
+    },
+    "S6_compost_bomb_ode": {
+      "n_valid_trials": 30,
+      "GAIA_HSMC": {
+        "alarm_rate_pct": 76.7,
+        "brier_5yr": 0.4472,
+        "quarter_mae": 15.13
+      },
+      "Ditlevsen_2D_OU": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.9604,
+        "quarter_mae": 79.0
+      },
+      "Rolling_AR1": {
+        "alarm_rate_pct": 83.3,
+        "brier_5yr": 0.0779,
+        "quarter_mae": 5.0
+      },
+      "Rolling_Variance": {
+        "alarm_rate_pct": 86.7,
+        "brier_5yr": 0.0878,
+        "quarter_mae": 5.0
+      },
+      "Linear_Trend": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.9801,
+        "quarter_mae": 113.32
+      },
+      "Static_Threshold": {
+        "alarm_rate_pct": 0.0,
+        "brier_5yr": 0.982,
+        "quarter_mae": 84.0
+      }
+    },
+    "S7_bistable_ecosystem_ode": {
+      "n_valid_trials": 30,
+      "GAIA_HSMC": {
+        "alarm_rate_pct": 56.7,
+        "brier_5yr": 0.394,
+        "quarter_mae": 1.87
+      },
+      "Ditlevsen_2D_OU": {
+        "alarm_rate_pct": 33.3,
+        "brier_5yr": 0.6941,
+        "quarter_mae": 52.53
+      },
+      "Rolling_AR1": {
+        "alarm_rate_pct": 33.3,
+        "brier_5yr": 0.4248,
+        "quarter_mae": 25.83
+      },
+      "Rolling_Variance": {
+        "alarm_rate_pct": 53.3,
+        "brier_5yr": 0.5227,
+        "quarter_mae": 27.76
+      },
+      "Linear_Trend": {
+        "alarm_rate_pct": 100.0,
+        "brier_5yr": 0.0016,
+        "quarter_mae": 10.99
+      },
+      "Static_Threshold": {
+        "alarm_rate_pct": 100.0,
+        "brier_5yr": 0.1898,
+        "quarter_mae": 4.0
+      }
+    }
+  },
+  "colored_noise_separation_demo": {
+    "true_stable_lambda": 1.6,
+    "median_estimated_2d_ou_lambda": 1.633,
+    "median_estimated_forcing_gamma": 1.125,
+    "n_trials": 10
+  },
+  "online_learning_curve": [
+    {
+      "quarters_observed": 28,
+      "quarter_mae": 10.35,
+      "brier_10yr": 0.0242
+    },
+    {
+      "quarters_observed": 44,
+      "quarter_mae": 9.93,
+      "brier_10yr": 0.16
+    },
+    {
+      "quarters_observed": 56,
+      "quarter_mae": 12.79,
+      "brier_10yr": 0.4522
+    },
+    {
+      "quarters_observed": 68,
+      "quarter_mae": 8.07,
+      "brier_10yr": 0.3805
+    }
+  ]
+}

@@ -28,10 +28,9 @@ from scipy.special import gammaln, logsumexp
 DT_QUARTER = 0.25  # 1 quarter = 0.25 yr
 GAMMA_ONE_THIRD = 2.6789385347077476  # Gamma(1/3)
 # Exact backward-Kolmogorov Pontryagin escape rate from fold u=0 to -inf for du = -alpha u^2 dt + sigma dW:
-#   T(0 -> -inf) = (1/2) * (2/3)^(1/3) * Gamma(1/3)^2 * (alpha * sigma)^(-2/3)
-#   => h_fold(0 -> -inf) = 2 * (3/2)^(1/3) / Gamma(1/3)^2 * (alpha * sigma)^(2/3) = 0.319005...
-PONTRYAGIN_FOLD_ESCAPE_CONST = (2.0 * (1.5 ** (1.0 / 3.0))) / (GAMMA_ONE_THIRD ** 2)  # 0.319005...
-# Backward-compatible symbol name
+#   Because -alpha u^2 is even, T(0 -> -inf) = (2/3) T(+inf -> -inf) = (2/3)^(4/3) * Gamma(1/3)^2 * (alpha * sigma)^(-2/3)
+#   => h_fold(0 -> -inf) = (3/2)^(4/3) / Gamma(1/3)^2 * (alpha * sigma)^(2/3) = 0.239256...
+PONTRYAGIN_FOLD_ESCAPE_CONST = (1.5 ** (4.0 / 3.0)) / (GAMMA_ONE_THIRD ** 2)  # 0.239256...
 PONTRYAGIN_CONST = PONTRYAGIN_FOLD_ESCAPE_CONST
 
 
@@ -163,48 +162,103 @@ def kalman_2d_ou_negloglik(
     r_x = float(np.exp(np.clip(params[4], -8.0, 1.5)))
 
     Phi, Q = ou2d_transition(lam, gam, sig_w, sig_eta, dt)
+    f00 = float(Phi[0, 0])
+    f01 = float(Phi[0, 1])
+    f11 = float(Phi[1, 1])
+    q00 = float(Q[0, 0])
+    q01 = float(Q[0, 1])
+    q11 = float(Q[1, 1])
 
-    s_ee = (sig_eta ** 2) / (2.0 * gam)
-    s_xe = (sig_eta ** 2) / (2.0 * gam * (lam + gam))
-    s_xx = (sig_w ** 2) / (2.0 * lam) + (sig_eta ** 2) / (2.0 * lam * gam * (lam + gam))
-    P = np.array([[s_xx, s_xe], [s_xe, s_ee]], dtype=np.float64)
-    z = np.zeros(2, dtype=np.float64)
+    p11 = (sig_eta * sig_eta) / (2.0 * gam)
+    p01 = (sig_eta * sig_eta) / (2.0 * gam * (lam + gam))
+    p00 = (sig_w * sig_w) / (2.0 * lam) + (sig_eta * sig_eta) / (2.0 * lam * gam * (lam + gam))
+    z0 = 0.0
+    z1 = 0.0
 
     nll = 0.0
     T = len(y_x)
+    log2pi = 1.8378770664093453
+    yx_list = y_x.tolist()
+
     if y_eta is None:
         for k in range(T):
-            z_pred = Phi @ z
-            P_pred = Phi @ P @ Phi.T + Q
-            nu = y_x[k] - z_pred[0]
-            S = P_pred[0, 0] + r_x
+            zp0 = f00 * z0 + f01 * z1
+            zp1 = f11 * z1
+            # P_pred = Phi P Phi^T + Q (using Phi[1,0] == 0)
+            a0 = f00 * p00 + f01 * p01
+            a1 = f00 * p01 + f01 * p11
+            pp00 = a0 * f00 + a1 * f01 + q00
+            pp01 = a1 * f11 + q01
+            pp11 = f11 * p11 * f11 + q11
+
+            nu = yx_list[k] - zp0
+            S = pp00 + r_x
             if S <= 1e-12:
                 return 1e9
-            nll += 0.5 * (np.log(2.0 * np.pi * S) + (nu * nu) / S)
-            K = P_pred[:, 0] / S
-            z = z_pred + K * nu
-            I_KH = np.eye(2) - np.outer(K, np.array([1.0, 0.0]))
-            P = I_KH @ P_pred @ I_KH.T + r_x * np.outer(K, K)
+            nll += 0.5 * (log2pi + np.log(S) + (nu * nu) / S)
+            k0 = pp00 / S
+            k1 = pp01 / S
+            z0 = zp0 + k0 * nu
+            z1 = zp1 + k1 * nu
+            # Exact Joseph form for scalar H = [1, 0]
+            om = 1.0 - k0
+            p00 = om * om * pp00 + k0 * k0 * r_x
+            p01 = om * (pp01 - k1 * pp00) + k0 * k1 * r_x
+            p11 = pp11 - 2.0 * k1 * pp01 + k1 * k1 * (pp00 + r_x)
     else:
         r_eta = float(np.exp(np.clip(params[5], -8.0, 1.5)))
-        h_eta = float(np.clip(params[6], -8.0, 8.0))
-        H = np.array([[1.0, 0.0], [0.0, h_eta]], dtype=np.float64)
-        R_mat = np.diag([r_x, r_eta])
+        h = float(np.clip(params[6], -8.0, 8.0))
+        ye_list = y_eta.tolist()
+        two_log2pi = 2.0 * log2pi
         for k in range(T):
-            z_pred = Phi @ z
-            P_pred = Phi @ P @ Phi.T + Q
-            nu = np.array([y_x[k] - z_pred[0], y_eta[k] - h_eta * z_pred[1]])
-            HP = H @ P_pred
-            S = HP @ H.T + R_mat
-            det_S = S[0, 0] * S[1, 1] - S[0, 1] * S[1, 0]
+            zp0 = f00 * z0 + f01 * z1
+            zp1 = f11 * z1
+            a0 = f00 * p00 + f01 * p01
+            a1 = f00 * p01 + f01 * p11
+            pp00 = a0 * f00 + a1 * f01 + q00
+            pp01 = a1 * f11 + q01
+            pp11 = f11 * p11 * f11 + q11
+
+            nu0 = yx_list[k] - zp0
+            nu1 = ye_list[k] - h * zp1
+            s00 = pp00 + r_x
+            s01 = h * pp01
+            s11 = h * h * pp11 + r_eta
+            det_S = s00 * s11 - s01 * s01
             if det_S <= 1e-14:
                 return 1e9
-            inv_S = np.array([[S[1, 1], -S[0, 1]], [-S[1, 0], S[0, 0]]]) / det_S
-            nll += 0.5 * (2.0 * np.log(2.0 * np.pi) + np.log(det_S) + float(nu @ inv_S @ nu))
-            K = P_pred @ H.T @ inv_S
-            z = z_pred + K @ nu
-            I_KH = np.eye(2) - K @ H
-            P = I_KH @ P_pred @ I_KH.T + K @ R_mat @ K.T
+            inv_det = 1.0 / det_S
+            is00 = s11 * inv_det
+            is01 = -s01 * inv_det
+            is11 = s00 * inv_det
+            quad = nu0 * (is00 * nu0 + is01 * nu1) + nu1 * (is01 * nu0 + is11 * nu1)
+            nll += 0.5 * (two_log2pi + np.log(det_S) + quad)
+
+            # K = P_pred H^T inv_S (where H^T = [[1, 0], [0, h]])
+            hp00 = pp00
+            hp01 = pp01 * h
+            hp10 = pp01
+            hp11 = pp11 * h
+            k00 = hp00 * is00 + hp01 * is01
+            k01 = hp00 * is01 + hp01 * is11
+            k10 = hp10 * is00 + hp11 * is01
+            k11 = hp10 * is01 + hp11 * is11
+
+            z0 = zp0 + k00 * nu0 + k01 * nu1
+            z1 = zp1 + k10 * nu0 + k11 * nu1
+
+            # Exact Joseph form P = (I - K H) P_pred (I - K H)^T + K R K^T
+            m00 = 1.0 - k00
+            m01 = -k01 * h
+            m10 = -k10
+            m11 = 1.0 - k11 * h
+            t00 = m00 * pp00 + m01 * pp01
+            t01 = m00 * pp01 + m01 * pp11
+            t10 = m10 * pp00 + m11 * pp01
+            t11 = m10 * pp01 + m11 * pp11
+            p00 = t00 * m00 + t01 * m01 + k00 * k00 * r_x + k01 * k01 * r_eta
+            p01 = t00 * m10 + t01 * m11 + k00 * k10 * r_x + k01 * k11 * r_eta
+            p11 = t10 * m10 + t11 * m11 + k10 * k10 * r_x + k11 * k11 * r_eta
 
     # Very mild weakly-informative regularization (does not bias well-identified modes)
     nll += 0.01 * (params[0] ** 2 + params[1] ** 2)
@@ -684,7 +738,7 @@ class GAIAHSMCEngine:
         mu_crit_mean = float(w_final @ mu_crit_raw)
         mu_crit_std_raw = float(np.sqrt(w_final @ ((mu_crit_raw - mu_crit_mean) ** 2)))
 
-        # Structural prior-uncertainty retention (Ben-Yami et al. 2024 Nat. Comms.):
+        # Structural prior-uncertainty retention (Ben-Yami et al. 2024 Science Advances):
         # Before a fold is actually crossed, particle clouds cannot collapse below 55% of
         # literature structural uncertainty mu_spread.
         min_struct_std = 0.55 * mu_spread
@@ -847,24 +901,23 @@ class GAIAHSMCEngine:
         certainty_5yr = float(np.clip(p_5yr_bma * (0.55 + 0.45 * p_conv), 0.0, 0.95))
         certainty_10yr = float(np.clip(p_10yr_bma * (0.55 + 0.45 * p_conv), 0.0, 0.95))
 
-        # Conjunctive Operational Alert Tier (strictly gated on positive Bayes Factor & regime taxonomy!)
+        # Conjunctive Operational Alert Tier (strictly gated on csd_supported, Bayes Factor & regime taxonomy!)
         csd_supported = bool(
             has_independent_state_proxy
-            and log_bf10 >= 1.1  # BF_10 >= 3 (substantial positive evidence vs colored-noise null)
+            and log_bf10 >= 2.3  # Strong Bayes Factor (BF_10 >= 10) vs unhandicapped colored-noise null
             and ou_diag["lambda_eff"] < 1.25
         )
         if (
             tipping_regime_type in ("core_bifurcation", "regional_abrupt_onset")
-            and has_independent_state_proxy
-            and log_bf10 >= 2.3  # Strong Bayes Factor (BF_10 >= 10)
+            and csd_supported
+            and log_bf10 >= 3.0  # Very strong Bayes Factor (BF_10 >= 20)
             and (p_5yr_bma >= 0.35 or p_10yr_bma >= 0.60)
         ):
             alert_tier = "CRITICAL"
             evidence_basis = "bayesian_csd_and_forcing"
         elif (
-            tipping_regime_type != "centennial_reservoir"
-            and has_independent_state_proxy
-            and log_bf10 >= 1.1  # Substantial Bayes Factor (BF_10 >= 3)
+            tipping_regime_type in ("core_bifurcation", "regional_abrupt_onset")
+            and csd_supported
             and p_10yr_bma >= 0.25
         ):
             alert_tier = "WARNING"

@@ -1,0 +1,11 @@
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-f'
+      - 'infra/a100-batch/Dockerfile'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/neural-album-m3x0l/gaia-batch/gaia-hsmc-gpu:latest'
+      - '.'
+images:
+  - 'us-central1-docker.pkg.dev/neural-album-m3x0l/gaia-batch/gaia-hsmc-gpu:latest'

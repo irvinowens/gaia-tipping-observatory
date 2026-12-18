@@ -218,7 +218,7 @@ def compute_spatial_warming_pattern(
 ) -> np.ndarray:
     """
     Compute exact solid-angle area-weighted normalized pattern P_hat(lat, lon) such that
-    spherical mean <P_hat> = 1.0, capturing Arctic polar amplification (~2.95x including
+    spherical mean <P_hat> = 1.0, capturing Arctic polar amplification (~3.23x including
     Arctic sea-ice ocean amplification), mid/low-latitude land-ocean contrast (~1.6x),
     Southern Ocean lag, and North Atlantic warming hole.
     """

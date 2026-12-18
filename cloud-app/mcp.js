@@ -1,27 +1,42 @@
 /**
- * GAIA-Tipping Observatory — Public Model Context Protocol (MCP) Server
+ * GAIA-Tipping Observatory — Public Model Context Protocol (MCP) Server v2.0
  *
  * Implements MCP Streamable HTTP JSON-RPC 2.0 (protocol 2025-03-26 & 2024-11-05)
- * exposing live GAIA-HSMC tipping forecasts, high-certainty alerts, 3D dispersion
- * & IPCC AR6 warming simulations, benchmark validation, and quarterly review logs
- * so external AI models & agents can query and reason over our climate model directly.
+ * exposing live GAIA-HSMC v2.0 tipping forecasts, conjunctive-gated alerts,
+ * GAIA-BSHP v1.1 Biosphere Habitability Index, 3D dispersion & IPCC AR6 warming
+ * simulations, blind-prior benchmarks, and quarterly audit logs.
  */
 
 import { simulateClimateImpact, simulateSphericalDispersion } from './physics.js';
 
 export const MCP_SERVER_INFO = {
   name: 'gaia-tipping-observatory',
-  version: '1.0.0',
-  title: 'GAIA-HSMC Global GHG Tipping-Point & Dispersion MCP Server',
+  version: '2.0.0',
+  title: 'GAIA-HSMC v2.0 & GAIA-BSHP v1.1 Global Climate Tipping & Habitability MCP Server',
   description:
-    'Live multi-GHG (CO2, CH4, N2O) environmental tipping-point forecasting down to the quarter, 3D spherical atmospheric dispersion, IPCC AR6 temperature attribution, and benchmark validation.',
+    'Live multi-GHG (CO2, CH4, N2O) environmental tipping-point forecasting down to the quarter, Bio + Synthetic Intelligence Biosphere Habitability Index, 3D spherical atmospheric dispersion, IPCC AR6 temperature attribution, and blind-prior benchmark validation.',
 };
 
 export const MCP_TOOLS = [
   {
+    name: 'gaia_get_habitability_index',
+    description:
+      'Retrieve the audited quarterly GAIA-BSHP v1.1 Biosphere Habitability Probability (likelihood that biological and synthetic intelligence keep Earth within the Holocene safe operating space through 2100), including prior-regime sensitivity envelope, thermal cutoff staircase, and paired CRN counterfactual ablations.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        include_trajectories: {
+          type: 'boolean',
+          description: 'Include 2026-2100 median/p10/p90 warming trajectory arrays (default false).',
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'gaia_get_global_overview',
     description:
-      'Get latest real-world global GHG baselines (NOAA GML CO2/CH4/N2O/SF6, NASA GISTEMP warming) and a ranked summary of all 11 global environmental GHG tipping elements with expected tipping quarters and alert tiers.',
+      'Get latest real-world global GHG baselines (NOAA GML CO2/CH4/N2O/SF6, NASA GISTEMP warming) and a ranked summary of all 11 global environmental GHG tipping elements with BMA & H1 probabilities and alert tiers.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -31,7 +46,7 @@ export const MCP_TOOLS = [
   {
     name: 'gaia_get_tipping_forecast',
     description:
-      'Get the full GAIA-HSMC quarterly tipping-point forecast (expected quarter, 90% credible interval, 1y/3y/5y/10y/25y probabilities, restoring rate lambda, effective margin m_eff, Bayes Factor log BF10 vs colored-noise null, B/R/N mechanism attribution, and 50-year climate impact) for a specific global tipping element.',
+      'Get the full GAIA-HSMC v2.0 quarterly tipping-point forecast (expected quarter, 90% credible interval, BMA & H1-conditional probabilities, restoring rate lambda, effective margin m_eff, Bayes Factor log BF10 vs unhandicapped colored-noise null, csd_supported status, B/R/N mechanism attribution, and 50-year climate impact) for a specific global tipping element.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -42,7 +57,7 @@ export const MCP_TOOLS = [
         },
         include_quarterly_pmf: {
           type: 'boolean',
-          description: 'Include full 100-quarter probability mass & cumulative distribution arrays (default false for concise output).',
+          description: 'Include full 100-quarter probability mass & cumulative distribution arrays (default false).',
         },
       },
       required: ['element_id'],
@@ -52,7 +67,7 @@ export const MCP_TOOLS = [
   {
     name: 'gaia_get_high_certainty_alerts',
     description:
-      'List active high-certainty environmental GHG tipping alerts (CRITICAL, WARNING, ADVISORY) with expected tipping quarters, release magnitudes, and projected 25-year global and Arctic warming.',
+      'List active conjunctive-gated environmental GHG tipping alerts (CRITICAL, WARNING, ADVISORY) with forcing-proximity vs. CSD-supported provenance, release magnitudes, and projected 25-year global and Arctic warming.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -88,7 +103,7 @@ export const MCP_TOOLS = [
   {
     name: 'gaia_get_model_benchmarks',
     description:
-      'Retrieve GAIA-HSMC head-to-head comparative benchmark results against 4 standard EWS baselines (Rolling AR1, Rolling Variance, Linear Trend, Static Threshold), 6/6 IPCC AR6 physics checks, and online learning convergence metrics.',
+      'Retrieve GAIA-HSMC v2.0 head-to-head blind-prior comparative benchmark results across 7 scenarios (189 valid trials, including 2 out-of-model mechanistic ODEs) and 6/6 IPCC AR6 physics verification checks.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -109,6 +124,18 @@ export const MCP_TOOLS = [
 
 export const MCP_RESOURCES = [
   {
+    uri: 'gaia://habitability-index',
+    name: 'GAIA-BSHP v1.1 Biosphere Habitability Index',
+    description: 'Quarterly Biological + Synthetic Intelligence Biosphere Habitability Probability, regimes, and CRN counterfactuals.',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'gaia://quarterly-dispatch',
+    name: 'GAIA Quarterly Nature-Style Scientific Dispatch',
+    description: 'Latest quarterly layman rationale, planetary vital signs, Founder Note, and plain-language glossary.',
+    mimeType: 'application/json',
+  },
+  {
     uri: 'gaia://global-overview',
     name: 'GAIA Global GHG & Tipping Overview',
     description: 'Latest NOAA GML, NASA GISTEMP v4 baselines and summary of all 11 global tipping elements.',
@@ -122,8 +149,8 @@ export const MCP_RESOURCES = [
   },
   {
     uri: 'gaia://benchmarks',
-    name: 'GAIA-HSMC Validation & IPCC AR6 Benchmarks',
-    description: 'Comparative 5-scenario benchmark table and IPCC AR6 physics/chemistry verification.',
+    name: 'GAIA-HSMC v2.0 Validation & IPCC AR6 Benchmarks',
+    description: 'Comparative 7-scenario blind-prior benchmark table and IPCC AR6 physics/chemistry verification.',
     mimeType: 'application/json',
   },
 ];
@@ -131,7 +158,7 @@ export const MCP_RESOURCES = [
 export const MCP_PROMPTS = [
   {
     name: 'brief_climate_tipping_alerts',
-    description: 'Generate an executive scientific briefing on the highest-certainty upcoming quarterly GHG tipping alerts and their atmospheric temperature impacts.',
+    description: 'Generate an executive scientific briefing on the quarterly Biosphere Habitability Index, active tipping advisories, and atmospheric temperature impacts.',
     arguments: [
       { name: 'focus_region', description: 'Optional region or biome focus (e.g., permafrost, Amazon, methane).', required: false },
     ],
@@ -175,7 +202,6 @@ export async function handleMcpRpc(body, dataProvider) {
     };
   }
 
-  // Notifications have no id and expect no error
   if (method === 'notifications/initialized' || method === 'notifications/cancelled') {
     return null;
   }
@@ -219,13 +245,13 @@ export async function handleMcpRpc(body, dataProvider) {
         jsonrpc: '2.0',
         id,
         result: {
-          description: 'Executive tipping-point risk briefing prompt',
+          description: 'Executive tipping-point & biosphere habitability briefing prompt',
           messages: [
             {
               role: 'user',
               content: {
                 type: 'text',
-                text: `Query gaia_get_high_certainty_alerts and gaia_get_global_overview for ${focus}, then summarize expected tipping quarters, 90% credible intervals, dominant GHGs, and 25-year global & Arctic temperature impacts.`,
+                text: `Query gaia_get_habitability_index, gaia_get_high_certainty_alerts, and gaia_get_global_overview for ${focus}, then summarize the Biosphere Habitability Index, active forcing-proximity vs. CSD-supported alerts, dominant GHGs, and 25-year global & Arctic temperature impacts.`,
               },
             },
           ],
@@ -235,29 +261,35 @@ export async function handleMcpRpc(body, dataProvider) {
 
     if (method === 'resources/read') {
       const uri = params.uri;
-      const state = await dataProvider.getGlobalState();
-      const benchmarks = await dataProvider.getBenchmarks();
       let payload;
-      if (uri === 'gaia://global-overview') {
+      if (uri === 'gaia://habitability-index') {
+        payload = await dataProvider.getHabitability();
+      } else if (uri === 'gaia://quarterly-dispatch') {
+        payload = await dataProvider.getDispatch();
+      } else if (uri === 'gaia://global-overview') {
+        const state = await dataProvider.getGlobalState();
         payload = {
           manifest: state.manifest,
           elements: state.elements.map((e) => ({
             id: e.id,
             name: e.name,
             region: e.region,
+            tipping_regime_type: e.tipping_regime_type,
             primary_gas: e.primary_gas,
             alert_tier: e.forecast.alert_tier,
+            csd_supported: e.forecast.csd_supported,
             expected_tipping_quarter: e.forecast.expected_tipping_quarter,
             ci90: [e.forecast.ci90_low, e.forecast.ci90_high],
-            prob_5yr: e.forecast.prob_5yr,
-            prob_10yr: e.forecast.prob_10yr,
+            prob_10yr_bma: e.forecast.prob_10yr,
+            prob_10yr_h1_conditional: e.forecast.prob_10yr_h1_conditional,
             dT_25yr_C: e.climate_impact.summary.dT_25yr_C,
           })),
         };
       } else if (uri === 'gaia://alerts') {
+        const state = await dataProvider.getGlobalState();
         payload = { alerts: state.alerts };
       } else if (uri === 'gaia://benchmarks') {
-        payload = benchmarks;
+        payload = await dataProvider.getBenchmarks();
       } else {
         return { jsonrpc: '2.0', id, error: { code: -32002, message: `Unknown resource URI: ${uri}` } };
       }
@@ -273,11 +305,31 @@ export async function handleMcpRpc(body, dataProvider) {
     if (method === 'tools/call') {
       const toolName = params.name;
       const args = params.arguments || {};
-      const state = await dataProvider.getGlobalState();
-      const benchmarks = await dataProvider.getBenchmarks();
       let out;
 
-      if (toolName === 'gaia_get_global_overview') {
+      if (toolName === 'gaia_get_habitability_index') {
+        const hab = await dataProvider.getHabitability();
+        if (args.include_trajectories) {
+          out = hab;
+        } else {
+          const stripTraj = (r) => {
+            if (!r) return r;
+            const { trajectory_years, trajectory_median_dT, trajectory_p10_dT, trajectory_p90_dT, ...rest } = r;
+            return rest;
+          };
+          out = {
+            ...hab,
+            central: stripTraj(hab.central),
+            prior_regimes: Object.fromEntries(
+              Object.entries(hab.prior_regimes || {}).map(([k, v]) => [k, stripTraj(v)])
+            ),
+            counterfactuals: Object.fromEntries(
+              Object.entries(hab.counterfactuals || {}).map(([k, v]) => [k, stripTraj(v)])
+            ),
+          };
+        }
+      } else if (toolName === 'gaia_get_global_overview') {
+        const state = await dataProvider.getGlobalState();
         out = {
           engine_version: state.engine_version,
           generated_utc: state.generated_utc,
@@ -287,12 +339,15 @@ export async function handleMcpRpc(body, dataProvider) {
             id: e.id,
             name: e.name,
             region: e.region,
+            tipping_regime_type: e.tipping_regime_type,
             primary_gas: e.primary_gas,
             tier: e.forecast.alert_tier,
+            csd_supported: e.forecast.csd_supported,
             expected_tipping_quarter: e.forecast.expected_tipping_quarter,
             ci90: [e.forecast.ci90_low, e.forecast.ci90_high],
-            prob_5yr: e.forecast.prob_5yr,
-            prob_10yr: e.forecast.prob_10yr,
+            prob_5yr_bma: e.forecast.prob_5yr,
+            prob_10yr_bma: e.forecast.prob_10yr,
+            prob_10yr_h1_conditional: e.forecast.prob_10yr_h1_conditional,
             log_bf10: e.forecast.log_bf10,
             peak_release_GtCO2e_yr: e.peak_release.Gt_CO2e_yr,
             dT_25yr_global_C: e.climate_impact.summary.dT_25yr_C,
@@ -300,6 +355,7 @@ export async function handleMcpRpc(body, dataProvider) {
           })),
         };
       } else if (toolName === 'gaia_get_tipping_forecast') {
+        const state = await dataProvider.getGlobalState();
         const el = state.elements.find((e) => e.id === args.element_id);
         if (!el) {
           return {
@@ -318,6 +374,7 @@ export async function handleMcpRpc(body, dataProvider) {
           name: el.name,
           region: el.region,
           biome: el.biome,
+          tipping_regime_type: el.tipping_regime_type,
           coordinates: { lat: el.center_lat, lon: el.center_lon, radius_km: el.radius_km },
           primary_gas: el.primary_gas,
           mechanism: el.mechanism_summary,
@@ -326,6 +383,7 @@ export async function handleMcpRpc(body, dataProvider) {
           climate_impact_summary: el.climate_impact.summary,
         };
       } else if (toolName === 'gaia_get_high_certainty_alerts') {
+        const state = await dataProvider.getGlobalState();
         const rank = { CRITICAL: 3, WARNING: 2, ADVISORY: 1, WATCH: 0 };
         const minR = rank[args.min_tier || 'ADVISORY'] ?? 1;
         out = {
@@ -333,6 +391,7 @@ export async function handleMcpRpc(body, dataProvider) {
           alerts: state.alerts.filter((a) => (rank[a.tier] ?? 0) >= minR),
         };
       } else if (toolName === 'gaia_simulate_dispersion_and_warming') {
+        const state = await dataProvider.getGlobalState();
         const el = args.element_id ? state.elements.find((e) => e.id === args.element_id) : null;
         const mult = Math.max(0.2, Math.min(5.0, Number(args.multiplier ?? 1.0)));
         const gas = args.gas || el?.primary_gas || 'CH4';
@@ -341,16 +400,18 @@ export async function handleMcpRpc(body, dataProvider) {
         const co2Yr = (el ? el.peak_release.Gt_CO2_yr : (gas === 'CO2' ? 2.0 : 0.2)) * mult;
         const ch4Yr = (el ? el.peak_release.Mt_CH4_yr : (gas === 'CH4' ? 35.0 : 2.0)) * mult;
         const n2oYr = (el ? el.peak_release.Mt_N2O_yr : (gas === 'N2O' ? 2.0 : 0.05)) * mult;
-        const massKg = gas === 'CO2' ? co2Yr * 0.45 * 1e12 : gas === 'CH4' ? ch4Yr * 0.45 * 1e9 : n2oYr * 0.45 * 1e9;
+        const massKg = gas === 'CO2' ? co2Yr * 0.25 * 1e12 : gas === 'CH4' ? ch4Yr * 0.25 * 1e9 : n2oYr * 0.25 * 1e9;
 
         const impact = simulateClimateImpact({
           baseCO2: state.manifest.latest_co2_gl_ppm,
           baseCH4: state.manifest.latest_ch4_gl_ppb,
           baseN2O: state.manifest.latest_n2o_gl_ppb,
-          baseDT: state.manifest.latest_global_dT_pi_C,
+          baseDT: state.manifest.trailing_5yr_global_dT_pi_C ?? state.manifest.latest_global_dT_pi_C,
           co2GtYr: co2Yr,
           ch4MtYr: ch4Yr,
           n2oMtYr: n2oYr,
+          tauRiseYr: el?.tau_rise_yr ?? 12.0,
+          tauDecayYr: el?.tau_decay_yr ?? 85.0,
           ancientCH4: el ? Boolean(el.ch4_is_ancient_carbon) : true,
         });
         const disp = simulateSphericalDispersion({
@@ -374,7 +435,7 @@ export async function handleMcpRpc(body, dataProvider) {
           })),
         };
       } else if (toolName === 'gaia_get_model_benchmarks') {
-        out = benchmarks;
+        out = await dataProvider.getBenchmarks();
       } else if (toolName === 'gaia_get_quarterly_review_log') {
         out = { reviews: await dataProvider.getQuarterlyReviews() };
       } else {

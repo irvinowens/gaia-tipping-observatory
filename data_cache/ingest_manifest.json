@@ -1,0 +1,33 @@
+{
+  "fetched_utc": "2026-12-18T19:01:54.566675+00:00",
+  "data_sources": [
+    "NOAA Global Monitoring Laboratory (GML) CO2/CH4/N2O/SF6",
+    "NASA GISTEMP v4 Global & Zonal Surface Temperature",
+    "NASA POWER MERRA-2 Monthly Reanalysis (Multi-Point Biome Ensembles)"
+  ],
+  "latest_co2_gl_ppm": 425.29,
+  "latest_co2_gl_quarter": "2026-Q3",
+  "latest_co2_mlo_ppm": 427.58,
+  "latest_ch4_gl_ppb": 1936.45,
+  "latest_ch4_gl_quarter": "2026-Q2",
+  "latest_n2o_gl_ppb": 339.82,
+  "latest_n2o_gl_quarter": "2026-Q2",
+  "latest_sf6_gl_ppt": 12.693,
+  "latest_global_dT_pi_C": 1.66,
+  "trailing_5yr_global_dT_pi_C": 1.44,
+  "latest_global_dT_quarter": "2026-Q3",
+  "n_regional_elements": 11,
+  "regional_quarters": {
+    "east_siberian_yedoma": 183,
+    "alaska_yukon_permafrost": 183,
+    "tibetan_plateau_permafrost": 183,
+    "amazon_southern_eastern_arc": 183,
+    "se_asia_tropical_peatlands": 183,
+    "congo_cuvette_peatlands": 183,
+    "esas_subsea_hydrates": 183,
+    "west_siberia_wetlands": 183,
+    "canadian_boreal_megafire": 183,
+    "southern_ocean_carbon_sink": 183,
+    "south_asia_monsoon_n2o": 183
+  }
+}

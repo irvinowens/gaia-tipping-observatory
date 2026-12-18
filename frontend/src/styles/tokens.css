@@ -1,0 +1,111 @@
+/* GAIA Tipping Observatory — Design Tokens: Editorial Daylight & Orbital Night */
+
+:root {
+  /* Editorial Daylight Palette (Dispatch, Papers, MCP Portal) */
+  --ed-bg: #f7f5f0;
+  --ed-surface: #ffffff;
+  --ed-surface-alt: #f0ece3;
+  --ed-surface-tint: #e8f1ee;
+  --ed-border: #e2dcd1;
+  --ed-border-strong: #cfc7b8;
+
+  --ed-ink: #102330;
+  --ed-ink-secondary: #3c505e;
+  --ed-ink-muted: #647684;
+
+  --ed-emerald: #1a6b54;
+  --ed-emerald-soft: #e4f2ed;
+  --ed-terracotta: #b84a27;
+  --ed-terracotta-soft: #faeae4;
+  --ed-amber: #a8640b;
+  --ed-amber-soft: #fbf2e1;
+  --ed-cerulean: #1e6288;
+  --ed-cerulean-soft: #e6f2f8;
+
+  /* Orbital Night Palette (3D Earth Observatory) */
+  --orb-bg: #050911;
+  --orb-panel: rgba(9, 16, 29, 0.80);
+  --orb-panel-solid: #0a1324;
+  --orb-panel-hover: rgba(20, 34, 58, 0.88);
+  --orb-border: rgba(148, 179, 212, 0.16);
+  --orb-border-strong: rgba(148, 179, 212, 0.28);
+
+  --orb-text: #eef4fa;
+  --orb-text-secondary: #a8bdd3;
+  --orb-text-muted: #6f86a0;
+  --orb-accent: #5ec2e8;
+  --orb-emerald: #34d399;
+  --orb-amber: #fbbf24;
+  --orb-orange: #fb923c;
+  --orb-red: #f87171;
+
+  /* Typography */
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii & Elevations */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(16, 35, 48, 0.04), 0 8px 24px rgba(16, 35, 48, 0.05);
+  --shadow-elevated: 0 12px 36px rgba(16, 35, 48, 0.10);
+  --shadow-orbital: 0 12px 36px rgba(2, 6, 16, 0.55);
+
+  /* Layout Metrics */
+  --nav-h-desktop: 64px;
+  --nav-h-mobile: 54px;
+  --bottom-nav-h: 62px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--ed-bg);
+  color: var(--ed-ink);
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+body.mode-orbital {
+  background: var(--orb-bg);
+  color: var(--orb-text);
+  overflow: hidden;
+  height: 100dvh;
+}
+
+a {
+  color: var(--ed-cerulean);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+button {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ed-emerald);
+  outline-offset: 2px;
+}
+
+body.mode-orbital :focus-visible {
+  outline-color: var(--orb-accent);
+}
