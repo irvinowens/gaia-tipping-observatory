@@ -1,0 +1,46 @@
+{
+  "taskGroups": [
+    {
+      "taskSpec": {
+        "runnables": [
+          {
+            "container": {
+              "imageUri": "us-central1-docker.pkg.dev/neural-album-m3x0l/gaia-batch/gaia-hsmc-gpu:latest",
+              "entrypoint": "python3",
+              "commands": ["-m", "backend.engine.pipeline"]
+            }
+          }
+        ],
+        "computeResource": {
+          "cpuMilli": 12000,
+          "memoryMib": 85000
+        },
+        "maxRetryCount": 2,
+        "maxRunDuration": "21600s"
+      },
+      "taskCount": 1
+    }
+  ],
+  "allocationPolicy": {
+    "instances": [
+      {
+        "policy": {
+          "machineType": "a2-highgpu-1g",
+          "provisioningModel": "SPOT",
+          "accelerators": [
+            {
+              "type": "nvidia-tesla-a100",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ],
+    "serviceAccount": {
+      "email": "gaia-batch-runner@neural-album-m3x0l.iam.gserviceaccount.com"
+    }
+  },
+  "logsPolicy": {
+    "destination": "CLOUD_LOGGING"
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "entities": {
+    "ObservatorySnapshot": {
+      "title": "Observatory Snapshot",
+      "description": "Global GHG telemetry baselines, spatial warming pattern, and comparative benchmark results managed by the scientific ingestion pipeline.",
+      "type": "object",
+      "properties": {
+        "engine_version": { "type": "string", "maxLength": 64 },
+        "generated_utc": { "type": "string", "maxLength": 64 },
+        "manifest": { "type": "object" },
+        "benchmarks": { "type": "object" }
+      },
+      "required": ["engine_version", "generated_utc"]
+    },
+    "TippingElementRecord": {
+      "title": "Tipping Element Record",
+      "description": "Quarterly GAIA-HSMC bifurcation forecast, IPCC AR6 climate impact, and 3D dispersion summary for a global environmental GHG tipping source.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9_]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "primary_gas": { "type": "string", "maxLength": 8 },
+        "alert_tier": { "type": "string", "maxLength": 16 },
+        "expected_tipping_quarter": { "type": "string", "maxLength": 16 }
+      },
+      "required": ["id", "name", "primary_gas", "alert_tier", "expected_tipping_quarter"]
+    },
+    "ClimateAlert": {
+      "title": "Climate Alert",
+      "description": "High-certainty tipping alert with expected quarter, 90% CI, release flux, and global/Arctic warming projections.",
+      "type": "object",
+      "properties": {
+        "alert_id": { "type": "string", "maxLength": 80 },
+        "element_id": { "type": "string", "maxLength": 80 },
+        "tier": { "type": "string", "maxLength": 16 },
+        "headline": { "type": "string", "maxLength": 300 },
+        "issued_utc": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["alert_id", "element_id", "tier", "headline", "issued_utc"]
+    },
+    "AlertSubscription": {
+      "title": "Alert Subscription",
+      "description": "User-owned climate tipping alert subscription for webhook or notification delivery.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 120 },
+        "webhookUrl": { "type": "string", "maxLength": 512 },
+        "minTier": { "type": "string", "maxLength": 16, "pattern": "^(WATCH|ADVISORY|WARNING|CRITICAL)$" },
+        "minCertainty": { "type": "number" },
+        "elementIds": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "label", "minTier", "minCertainty", "createdAt"]
+    },
+    "SavedSimulation": {
+      "title": "Saved Simulation",
+      "description": "User-saved custom 3D dispersion and atmospheric warming scenario.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "elementId": { "type": "string", "maxLength": 80 },
+        "gas": { "type": "string", "maxLength": 8, "pattern": "^(CO2|CH4|N2O)$" },
+        "multiplier": { "type": "number" },
+        "dT25yrC": { "type": "number" },
+        "dTArctic25yrC": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "title", "elementId", "gas", "multiplier", "dT25yrC", "dTArctic25yrC", "createdAt"]
+    },
+    "QuarterlyReview": {
+      "title": "Quarterly Model Review",
+      "description": "Audit log of periodic quarterly model validation, observational drift tracking, and mathematical updates.",
+      "type": "object",
+      "properties": {
+        "review_id": { "type": "string", "maxLength": 64 },
+        "quarter": { "type": "string", "maxLength": 16 },
+        "status": { "type": "string", "maxLength": 32 },
+        "auroc": { "type": "number" },
+        "quarter_mae": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "completed_utc": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["review_id", "quarter", "status", "summary", "completed_utc"]
+    }
+  },
+  "firestore": {
+    "/observatory_snapshots/{snapshotId}": {
+      "schema": "ObservatorySnapshot",
+      "description": "Global GHG telemetry baselines and comparative benchmarks."
+    },
+    "/tipping_elements/{elementId}": {
+      "schema": "TippingElementRecord",
+      "description": "All 11 global environmental GHG tipping systems and quarterly forecasts."
+    },
+    "/climate_alerts/{alertId}": {
+      "schema": "ClimateAlert",
+      "description": "High-certainty climate tipping alerts."
+    },
+    "/alert_subscriptions/{subId}": {
+      "schema": "AlertSubscription",
+      "description": "User-owned tipping alert subscriptions."
+    },
+    "/saved_simulations/{simId}": {
+      "schema": "SavedSimulation",
+      "description": "User-saved custom 3D dispersion and temperature impact runs."
+    },
+    "/quarterly_reviews/{reviewId}": {
+      "schema": "QuarterlyReview",
+      "description": "Scheduled quarterly model benchmark and calibration audit records."
+    }
+  }
+}

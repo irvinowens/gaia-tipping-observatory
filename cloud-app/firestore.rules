@@ -1,0 +1,125 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection observatory_snapshots (ID: 'latest' or snapshot slug) -> fields: engine_version: string, generated_utc: string, manifest: map, benchmarks: map (server-managed)
+//   Collection tipping_elements (ID: element_id) -> fields: id: string, name: string, primary_gas: string, alert_tier: string, expected_tipping_quarter: string (server-managed)
+//   Collection climate_alerts (ID: alert_id) -> fields: alert_id: string, element_id: string, tier: string, headline: string, issued_utc: string (server-managed)
+//   Collection quarterly_reviews (ID: review_id) -> fields: review_id: string, quarter: string, status: string, summary: string, completed_utc: string (server-managed)
+//   Collection alert_subscriptions (ID: auto) -> fields: ownerId: string (required, immutable, <=128), label: string (required, 1..120), webhookUrl: string (optional, <=512, http/https or empty), minTier: string (required, WATCH|ADVISORY|WARNING|CRITICAL), minCertainty: number (required, 0..1), elementIds: list (optional, <=15), createdAt: string (required, immutable, <=64)
+//   Collection saved_simulations (ID: auto) -> fields: ownerId: string (required, immutable, <=128), title: string (required, 1..140), elementId: string (required, 1..80), gas: string (required, CO2|CH4|N2O), multiplier: number (required, 0.2..5.0), dT25yrC: number (required, -5..20), dTArctic25yrC: number (required, -15..60), createdAt: string (required, immutable, <=64)
+//
+// Access Matrix:
+//   observatory_snapshots, tipping_elements, climate_alerts, quarterly_reviews -> get/list: authenticated users; create/update/delete: server-only (Admin SDK, client writes denied)
+//   alert_subscriptions -> get/list: owner (resource.data.ownerId == request.auth.uid); create: authenticated owner (ownerId == request.auth.uid); update: owner -> label, webhookUrl, minTier, minCertainty, elementIds (ownerId & createdAt immutable); delete: owner
+//   saved_simulations -> get/list: owner (resource.data.ownerId == request.auth.uid); create: authenticated owner (ownerId == request.auth.uid); update: owner -> title, elementId, gas, multiplier, dT25yrC, dTArctic25yrC (ownerId & createdAt immutable); delete: owner
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidWebhookUrl(url) {
+      return url is string
+        && url.size() <= 512
+        && (url.size() == 0 || url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidTier(tier) {
+      return tier is string && tier in ['WATCH', 'ADVISORY', 'WARNING', 'CRITICAL'];
+    }
+
+    function isValidGas(gas) {
+      return gas is string && gas in ['CO2', 'CH4', 'N2O'];
+    }
+
+    function isValidAlertSubscription(data) {
+      return hasRequiredFields(data, ['ownerId', 'label', 'minTier', 'minCertainty', 'createdAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'label', 'webhookUrl', 'minTier', 'minCertainty', 'elementIds', 'createdAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && (!('webhookUrl' in data) || isValidWebhookUrl(data.webhookUrl))
+        && isValidTier(data.minTier)
+        && data.minCertainty is number && data.minCertainty >= 0 && data.minCertainty <= 1
+        && (!('elementIds' in data) || (data.elementIds is list && data.elementIds.size() <= 15))
+        && data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 64;
+    }
+
+    function isValidSavedSimulation(data) {
+      return hasRequiredFields(data, ['ownerId', 'title', 'elementId', 'gas', 'multiplier', 'dT25yrC', 'dTArctic25yrC', 'createdAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'title', 'elementId', 'gas', 'multiplier', 'dT25yrC', 'dTArctic25yrC', 'createdAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.elementId is string && data.elementId.size() >= 1 && data.elementId.size() <= 80 && data.elementId.matches("^[a-z0-9_]+$")
+        && isValidGas(data.gas)
+        && data.multiplier is number && data.multiplier >= 0.2 && data.multiplier <= 5.0
+        && data.dT25yrC is number && data.dT25yrC >= -5.0 && data.dT25yrC <= 20.0
+        && data.dTArctic25yrC is number && data.dTArctic25yrC >= -15.0 && data.dTArctic25yrC <= 60.0
+        && data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 64;
+    }
+
+    // Server-managed scientific observatory collections (Admin SDK writes only)
+    match /observatory_snapshots/{snapshotId} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if false;
+    }
+
+    match /tipping_elements/{elementId} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if false;
+    }
+
+    match /climate_alerts/{alertId} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if false;
+    }
+
+    match /quarterly_reviews/{reviewId} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if false;
+    }
+
+    // User-owned alert subscriptions
+    match /alert_subscriptions/{subId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidAlertSubscription(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidAlertSubscription(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // User-owned saved dispersion & warming scenarios
+    match /saved_simulations/{simId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSavedSimulation(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidSavedSimulation(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

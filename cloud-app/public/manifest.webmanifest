@@ -1,0 +1,11 @@
+{
+  "name": "GAIA Tipping-Point Observatory",
+  "short_name": "GAIA Globe",
+  "description": "Real-time 3D global GHG tipping-point early warning, atmospheric dispersion, and temperature impact observatory.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070a10",
+  "theme_color": "#070a10",
+  "orientation": "any",
+  "categories": ["weather", "education", "utilities"]
+}

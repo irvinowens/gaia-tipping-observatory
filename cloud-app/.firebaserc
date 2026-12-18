@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "neural-album-m3x0l",
+    "production": "neural-album-m3x0l"
+  }
+}

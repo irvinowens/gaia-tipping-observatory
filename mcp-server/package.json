@@ -1,0 +1,11 @@
+{
+  "name": "gaia-tipping-mcp",
+  "version": "1.0.0",
+  "description": "Publishable Model Context Protocol (MCP) stdio bridge for the GAIA-HSMC Global GHG Tipping-Point & Dispersion Observatory",
+  "type": "module",
+  "bin": {
+    "gaia-tipping-mcp": "./index.js"
+  },
+  "keywords": ["mcp", "model-context-protocol", "climate", "greenhouse-gas", "tipping-points", "earth-science"],
+  "license": "MIT"
+}

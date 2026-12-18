@@ -1,0 +1,117 @@
+{
+  "n_trials_per_scenario": 12,
+  "physics_verification": [
+    {
+      "test": "2xCO2 Effective Radiative Forcing",
+      "model_value": 3.934,
+      "reference": "3.93 \u00b1 0.47 W/m\u00b2 (IPCC AR6)",
+      "unit": "W/m\u00b2",
+      "passed": true
+    },
+    {
+      "test": "1750\u20132019 ERF (CO\u2082 / CH\u2084 dir / N\u2082O)",
+      "model_value": "2.156 / 0.544 / 0.198",
+      "reference": "2.16 / 0.54 / 0.21 W/m\u00b2 (IPCC AR6)",
+      "unit": "W/m\u00b2",
+      "passed": true
+    },
+    {
+      "test": "CH\u2084 Lifetime & OH-Depletion Self-Feedback",
+      "model_value": "9.15 yr \u2192 10.72 yr (+5 Gt CH\u2084)",
+      "reference": "9.1 \u00b1 0.9 yr PD, ~10.9 yr mega-pulse",
+      "unit": "yr",
+      "passed": true
+    },
+    {
+      "test": "3-Layer EBM ECS & TCR Calibration",
+      "model_value": "ECS=3.00 K, TCR=1.82 K",
+      "reference": "ECS=3.00 K, TCR=1.80 K (IPCC AR6)",
+      "unit": "K",
+      "passed": true
+    },
+    {
+      "test": "100 GtC Pulse Warming (TCRE Verification)",
+      "model_value": "+0.169 K (12y), +0.157 K (50y)",
+      "reference": "+0.165 K (TCRE = 1.65 K / TtC)",
+      "unit": "K",
+      "passed": true
+    },
+    {
+      "test": "FaIR v2.1 CO\u2082 iIRF100 (\u03b1 = 1)",
+      "model_value": 52.36,
+      "reference": "52.4 yr (Joos et al. 2013)",
+      "unit": "yr",
+      "passed": true
+    }
+  ],
+  "leaderboard": [
+    {
+      "model": "GAIA_HSMC",
+      "auroc": 0.9837,
+      "colored_noise_fpr_pct": 0.0,
+      "r_tipping_recall_pct": 100.0,
+      "brier_5yr": 0.1667,
+      "quarter_mae": 8.51
+    },
+    {
+      "model": "Rolling_AR1",
+      "auroc": 0.5528,
+      "colored_noise_fpr_pct": 58.3,
+      "r_tipping_recall_pct": 100.0,
+      "brier_5yr": 0.4517,
+      "quarter_mae": 35.76
+    },
+    {
+      "model": "Rolling_Variance",
+      "auroc": 0.5305,
+      "colored_noise_fpr_pct": 58.3,
+      "r_tipping_recall_pct": 100.0,
+      "brier_5yr": 0.4589,
+      "quarter_mae": 37.22
+    },
+    {
+      "model": "Linear_Trend",
+      "auroc": 0.8293,
+      "colored_noise_fpr_pct": 0.0,
+      "r_tipping_recall_pct": 0.0,
+      "brier_5yr": 0.32,
+      "quarter_mae": 41.31
+    },
+    {
+      "model": "Static_Threshold",
+      "auroc": 0.7907,
+      "colored_noise_fpr_pct": 0.0,
+      "r_tipping_recall_pct": 0.0,
+      "brier_5yr": 0.3957,
+      "quarter_mae": 38.15
+    }
+  ],
+  "colored_noise_separation_demo": {
+    "true_stable_lambda": 1.6,
+    "estimated_2d_ou_lambda": 0.192,
+    "estimated_forcing_gamma": 1.432,
+    "non_markov_curvature": -0.0223
+  },
+  "online_learning_curve": [
+    {
+      "quarters_observed": 28,
+      "quarter_mae": 14.45,
+      "brier_10yr": 0.0824
+    },
+    {
+      "quarters_observed": 44,
+      "quarter_mae": 7.55,
+      "brier_10yr": 0.2154
+    },
+    {
+      "quarters_observed": 60,
+      "quarter_mae": 10.91,
+      "brier_10yr": 0.2462
+    },
+    {
+      "quarters_observed": 76,
+      "quarter_mae": 12.3,
+      "brier_10yr": 0.1064
+    }
+  ]
+}
