@@ -343,12 +343,27 @@ def run_full_global_analysis(
         "elements": results_elements,
     }
 
-    GLOBAL_STATE_PATH.write_text(json.dumps(global_state), encoding="utf-8")
+    from ..data.ingest import _atomic_write_text
+
+    _atomic_write_text(GLOBAL_STATE_PATH, json.dumps(global_state))
     return global_state
 
 
 if __name__ == "__main__":
-    state = run_full_global_analysis(force_refresh=False, n_particles=800, compute_dispersion=True)
+    import argparse
+
+    parser = argparse.ArgumentParser(description="GAIA-HSMC v2.0 Global Tipping-Point Pipeline")
+    parser.add_argument("--force-refresh", action="store_true", help="Force live re-download of NOAA/NASA telemetry")
+    parser.add_argument("--n-particles", type=int, default=800, help="SMC particle count per element (200..50000)")
+    parser.add_argument("--skip-dispersion", action="store_true", help="Skip 3D spherical dispersion pass")
+    args = parser.parse_args()
+
+    n_particles = max(200, min(50000, int(args.n_particles)))
+    state = run_full_global_analysis(
+        force_refresh=bool(args.force_refresh),
+        n_particles=n_particles,
+        compute_dispersion=not args.skip_dispersion,
+    )
     print(f"Generated global state ({state['engine_version']}) with {len(state['elements'])} elements and {len(state['alerts'])} active alerts:")
     for el in state["elements"]:
         fc = el["forecast"]

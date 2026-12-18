@@ -22,10 +22,14 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import re
+import tempfile
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urljoin, urlparse
 
 import numpy as np
 import pandas as pd
@@ -33,8 +37,18 @@ import requests
 
 from .catalog import TIPPING_ELEMENTS
 
-CACHE_DIR = Path(__file__).resolve().parents[2] / "data_cache"
+CACHE_DIR = (Path(__file__).resolve().parents[2] / "data_cache").resolve()
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+ALLOWED_INGEST_HOSTS = frozenset({
+    "gml.noaa.gov",
+    "data.giss.nasa.gov",
+    "power.larc.nasa.gov",
+})
+MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024  # 25 MiB hard cap on fetched payloads
+MAX_REDIRECTS = 3
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
+_SAFE_ELEMENT_ID_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 
 NOAA_URLS = {
     "co2_gl": "https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_gl.csv",
@@ -42,6 +56,14 @@ NOAA_URLS = {
     "ch4_gl": "https://gml.noaa.gov/webdata/ccgg/trends/ch4/ch4_mm_gl.csv",
     "n2o_gl": "https://gml.noaa.gov/webdata/ccgg/trends/n2o/n2o_mm_gl.csv",
     "sf6_gl": "https://gml.noaa.gov/webdata/ccgg/trends/sf6/sf6_mm_gl.csv",
+}
+
+NOAA_PHYSICAL_BOUNDS: Dict[str, Tuple[float, float]] = {
+    "co2_gl": (250.0, 900.0),
+    "co2_mlo": (250.0, 900.0),
+    "ch4_gl": (700.0, 5000.0),
+    "n2o_gl": (250.0, 600.0),
+    "sf6_gl": (0.0, 100.0),
 }
 
 NASA_URLS = {
@@ -54,17 +76,88 @@ NASA_POWER_MONTHLY = "https://power.larc.nasa.gov/api/temporal/monthly/point"
 HTTP_HEADERS = {"User-Agent": "GAIA-Tipping-Engine/2.0 (Scientific Climate Monitor)"}
 
 
+def _safe_cache_path(cache_name: str) -> Path:
+    if not _SAFE_NAME_RE.match(cache_name) or ".." in cache_name or "/" in cache_name or "\\" in cache_name:
+        raise ValueError(f"Invalid cache filename: {cache_name!r}")
+    resolved = (CACHE_DIR / cache_name).resolve()
+    if not resolved.is_relative_to(CACHE_DIR):
+        raise ValueError(f"Cache path escapes CACHE_DIR: {cache_name!r}")
+    return resolved
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".gaia", dir=str(path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _validate_ingest_url(url: str) -> None:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or host not in ALLOWED_INGEST_HOSTS:
+        raise ValueError(f"Disallowed ingestion URL (must be HTTPS on allowlisted host): {url}")
+
+
+def _secure_http_get(
+    url: str,
+    params: Optional[Dict[str, Any]] = None,
+    timeout: int = 25,
+    max_bytes: int = MAX_DOWNLOAD_BYTES,
+) -> bytes:
+    """HTTPS-only, host-allowlisted, redirect-verified, byte-capped HTTP GET."""
+    current_url = url
+    current_params = params
+    for _ in range(MAX_REDIRECTS + 1):
+        _validate_ingest_url(current_url)
+        with requests.get(
+            current_url,
+            params=current_params,
+            headers=HTTP_HEADERS,
+            timeout=timeout,
+            allow_redirects=False,
+            stream=True,
+        ) as resp:
+            if resp.is_redirect or resp.is_permanent_redirect:
+                loc = resp.headers.get("Location")
+                if not loc:
+                    raise RuntimeError("HTTP redirect missing Location header")
+                current_url = urljoin(current_url, loc)
+                current_params = None
+                continue
+            resp.raise_for_status()
+            chunks: List[bytes] = []
+            total = 0
+            for chunk in resp.iter_content(chunk_size=65536):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ValueError(f"Response from {current_url} exceeded {max_bytes} byte cap")
+                chunks.append(chunk)
+            return b"".join(chunks)
+    raise RuntimeError(f"Too many redirects while fetching {url}")
+
+
 def _fetch_text_cached(url: str, cache_name: str, force: bool = False, timeout: int = 25) -> str:
-    path = CACHE_DIR / cache_name
+    path = _safe_cache_path(cache_name)
     if path.exists() and not force:
         return path.read_text(encoding="utf-8")
-    resp = requests.get(url, headers=HTTP_HEADERS, timeout=timeout)
-    resp.raise_for_status()
-    path.write_text(resp.text, encoding="utf-8")
-    return resp.text
+    raw_bytes = _secure_http_get(url, timeout=timeout)
+    text = raw_bytes.decode("utf-8", errors="replace")
+    _atomic_write_text(path, text)
+    return text
 
 
-def _parse_noaa_monthly(csv_text: str) -> pd.DataFrame:
+def _parse_noaa_monthly(csv_text: str, bounds: Optional[Tuple[float, float]] = None) -> pd.DataFrame:
     lines = [ln for ln in csv_text.splitlines() if ln.strip() and not ln.strip().startswith("#")]
     df = pd.read_csv(io.StringIO("\n".join(lines)))
     df.columns = [c.strip().lower() for c in df.columns]
@@ -76,6 +169,11 @@ def _parse_noaa_monthly(csv_text: str) -> pd.DataFrame:
     df["value"] = pd.to_numeric(df["value"], errors="coerce")
     df = df.dropna()
     df = df[df["value"] > -90.0]
+    if bounds is not None:
+        lo, hi = bounds
+        df = df[(df["value"] >= lo) & (df["value"] <= hi)]
+    if df.empty:
+        raise ValueError("NOAA parsed dataset failed physical plausibility bounds (0 valid rows)")
     df["quarter"] = ((df["month"].astype(int) - 1) // 3) + 1
     df["q_label"] = df["year"].astype(int).astype(str) + "-Q" + df["quarter"].astype(str)
     # Require complete 3-month quarters to avoid seasonal bias at series tail
@@ -97,7 +195,7 @@ def fetch_noaa_ghg_series(force: bool = False) -> Dict[str, pd.DataFrame]:
     out: Dict[str, pd.DataFrame] = {}
     for key, url in NOAA_URLS.items():
         txt = _fetch_text_cached(url, f"noaa_{key}.csv", force=force)
-        out[key] = _parse_noaa_monthly(txt)
+        out[key] = _parse_noaa_monthly(txt, bounds=NOAA_PHYSICAL_BOUNDS.get(key))
     return out
 
 
@@ -184,12 +282,14 @@ def _fetch_single_merra2_point(
         }
         for attempt in range(3):
             try:
-                resp = requests.get(NASA_POWER_MONTHLY, params=params, headers=HTTP_HEADERS, timeout=25)
-                if resp.status_code == 422 and ey == end_year:
-                    break
-                resp.raise_for_status()
-                payload = resp.json()
+                raw_bytes = _secure_http_get(NASA_POWER_MONTHLY, params=params, timeout=25)
+                payload = json.loads(raw_bytes.decode("utf-8"))
                 break
+            except requests.HTTPError as exc:
+                if getattr(exc.response, "status_code", None) == 422 and ey == end_year:
+                    break
+                last_err = exc
+                time.sleep(0.6 * (attempt + 1))
             except Exception as exc:
                 last_err = exc
                 time.sleep(0.6 * (attempt + 1))
@@ -213,7 +313,7 @@ def _fetch_single_merra2_point(
             return np.nan if (v is None or float(v) <= -900.0) else float(v)
 
         t2m = _val("T2M")
-        if np.isnan(t2m):
+        if np.isnan(t2m) or not (-95.0 <= t2m <= 65.0):
             continue
         rows.append({
             "year": yr,
@@ -245,8 +345,10 @@ def fetch_regional_merra2_quarterly(
     Outputs dimensionally consistent thermal ratio `mu_thermal`, bounded dimensionless composite
     stress `normalized_forcing_mu`, and an independent physical response proxy `y_state_phys`.
     """
-    el_id = element["id"]
-    cache_path = CACHE_DIR / f"nasa_power_{el_id}_quarterly_v2.json"
+    el_id = str(element["id"])
+    if not _SAFE_ELEMENT_ID_RE.match(el_id):
+        raise ValueError(f"Unsafe tipping element ID: {el_id!r}")
+    cache_path = _safe_cache_path(f"nasa_power_{el_id}_quarterly_v2.json")
     if cache_path.exists() and not force:
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
         return pd.DataFrame(cached["records"])
@@ -410,7 +512,8 @@ def fetch_regional_merra2_quarterly(
         "physical_stress_C", "mu_thermal", "normalized_forcing_mu", "y_state_phys",
     ]
     qdf_out = qdf[keep_cols].copy()
-    cache_path.write_text(
+    _atomic_write_text(
+        cache_path,
         json.dumps(
             {
                 "element_id": el_id,
@@ -425,7 +528,6 @@ def fetch_regional_merra2_quarterly(
             },
             indent=2,
         ),
-        encoding="utf-8",
     )
     return qdf_out
 
@@ -470,7 +572,7 @@ def ingest_all_live_data(force: bool = False) -> Dict[str, Any]:
         "n_regional_elements": len(regional),
         "regional_quarters": {k: len(v) for k, v in regional.items()},
     }
-    (CACHE_DIR / "ingest_manifest.json").write_text(json.dumps(latest, indent=2), encoding="utf-8")
+    _atomic_write_text(_safe_cache_path("ingest_manifest.json"), json.dumps(latest, indent=2))
     return {
         "manifest": latest,
         "noaa": noaa,

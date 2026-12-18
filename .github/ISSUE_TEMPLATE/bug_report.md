@@ -1,23 +1,26 @@
 ---
-name: App / UI / MCP Bug Report
-about: Report a bug in the website, 3D Earth globe, mobile PWA, or MCP server
-title: "[Bug] "
-labels: bug
+name: Bug Report (Web, 3D Globe, Mobile, or MCP API)
+about: Report a UI, 3D rendering, mobile layout, or MCP JSON-RPC bug (not security vulnerabilities—use Security Advisories)
+title: "[BUG] "
+labels: ["intake:bug"]
+assignees: []
 ---
 
-### Component
-- [ ] Public Website / Home Dispatch
-- [ ] 3D Earth Observatory (Web)
-- [ ] Mobile PWA / iOS / Android
-- [ ] Public MCP Server (`/mcp`)
+### Component Affected
+- [ ] Home / Quarterly Dispatch (`/`)
+- [ ] 3D Earth Visualizer (`/globe`)
+- [ ] Scientific Papers (`/papers`)
+- [ ] MCP Developer Portal or `/mcp` JSON-RPC endpoint
+- [ ] Backend Python Engine (`GAIA-HSMC` / `GAIA-BSHP`)
 
-### What happened?
-Describe the bug clearly and include any error message or unexpected behavior.
+### Environment
+- **Platform / Browser:** (e.g., iOS Safari, Android Chrome, Desktop Chrome, MCP Client)
+- **URL or Endpoint:**
 
-### Steps to reproduce
-1. 
-2. 
+### Steps to Reproduce
+1.
+2.
 
-### Browser / Device / MCP Client
-- Device / OS:
-- Browser or MCP client:
+### Expected vs. Actual Behavior
+
+### Screenshots / JSON Output (if applicable)

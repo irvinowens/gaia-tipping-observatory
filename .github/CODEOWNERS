@@ -1,0 +1,7 @@
+# All paths require human maintainer review before merging to main
+* @irvinowens
+/.github/ @irvinowens
+/infra/ @irvinowens
+/cloud-app/firestore.rules @irvinowens
+/cloud-app/security.js @irvinowens
+/papers/ @irvinowens

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import DOMPurify from 'dompurify';
 import katex from 'katex';
 import { BookOpen, ExternalLink, Printer } from 'lucide-react';
 import { PaperDocument } from '../types';
@@ -8,11 +9,20 @@ interface ScientificPapersViewProps {
   githubUrl: string;
 }
 
+const KATEX_SAFE_OPTS = {
+  throwOnError: false,
+  trust: false,
+  maxExpand: 500,
+  maxSize: 10,
+} as const;
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function renderInline(text: string): string {
@@ -21,7 +31,7 @@ function renderInline(text: string): string {
   const withSlots = text.replace(/\$([^$\n]+?)\$/g, (_m, expr) => {
     let rendered: string;
     try {
-      rendered = katex.renderToString(expr.trim(), { displayMode: false, throwOnError: false });
+      rendered = katex.renderToString(expr.trim(), { ...KATEX_SAFE_OPTS, displayMode: false });
     } catch {
       rendered = `<code>${escapeHtml(expr)}</code>`;
     }
@@ -48,7 +58,7 @@ function renderInline(text: string): string {
 
 function renderDisplayMath(expr: string): string {
   try {
-    return katex.renderToString(expr.trim(), { displayMode: true, throwOnError: false });
+    return katex.renderToString(expr.trim(), { ...KATEX_SAFE_OPTS, displayMode: true });
   } catch {
     return `<pre>${escapeHtml(expr)}</pre>`;
   }
@@ -182,7 +192,12 @@ function renderMarkdownWithKatex(md: string): string {
     html.push(`<p>${renderInline(paraLines.join(' '))}</p>`);
   }
 
-  return html.join('\n');
+  return DOMPurify.sanitize(html.join('\n'), {
+    USE_PROFILES: { html: true, mathMl: true, svg: true },
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'textarea', 'button', 'base', 'meta'],
+    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur'],
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+  });
 }
 
 export const ScientificPapersView: React.FC<ScientificPapersViewProps> = ({ papers, githubUrl }) => {

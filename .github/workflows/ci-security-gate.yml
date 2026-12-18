@@ -1,0 +1,109 @@
+name: GAIA Security & Verification Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python-engine-and-triage-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python test dependencies
+        run: pip install --no-cache-dir numpy scipy pandas requests scikit-learn pytest
+      - name: Run engine, physics & triage security test suite
+        run: PYTHONPATH=. pytest -v backend/tests/
+
+  node-backend-and-frontend-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Cloud-app install, unit security tests & high-severity audit
+        working-directory: cloud-app
+        run: |
+          npm ci --ignore-scripts
+          node --test security.test.js
+          npm audit --omit=dev --audit-level=high
+      - name: Frontend install, TypeScript check, build & high-severity audit
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npx tsc --noEmit
+          npm run build
+          npm audit --audit-level=high
+
+  protected-path-guard:
+    if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'swarm/') || startsWith(github.head_ref, 'data-scout/'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reject autonomous PRs touching protected security/infra/dependency paths (loaded from origin/main)
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys
+          from pathlib import Path
+
+          # Authoritative protected-path policy enforced directly from workflow + origin/main (NEVER PR HEAD)
+          PROTECTED_PREFIXES = (
+              ".github/",
+              ".agents/",
+              "infra/",
+              "cloud-app/firestore.rules",
+              "cloud-app/security.js",
+          )
+          PROTECTED_EXACT = frozenset({
+              "package.json",
+              "package-lock.json",
+              "yarn.lock",
+              "pnpm-lock.yaml",
+              "Dockerfile",
+              "cloudbuild.yaml",
+              "requirements.txt",
+              "pyproject.toml",
+              "setup.py",
+              "SECURITY.md",
+              "CODE_OF_CONDUCT.md",
+              "LICENSE",
+          })
+
+          out = subprocess.check_output(
+              ["git", "diff", "--name-only", "origin/main...HEAD"], text=True
+          )
+          changed = [ln.strip() for ln in out.splitlines() if ln.strip()]
+          violations = []
+          for raw in changed:
+              norm = re.sub(r"^(?:\./|/)*", "", raw.replace("\\", "/"))
+              base = Path(norm).name
+              if base in PROTECTED_EXACT or any(norm.startswith(p) for p in PROTECTED_PREFIXES):
+                  violations.append(norm)
+
+          # Belt-and-suspenders: also execute origin/main's check_protected_paths if present
+          try:
+              trusted_src = subprocess.check_output(
+                  ["git", "show", "origin/main:infra/triage/apply_triage.py"], text=True
+              )
+              ns = {}
+              exec(compile(trusted_src, "origin/main:infra/triage/apply_triage.py", "exec"), ns)
+              violations.extend(ns["check_protected_paths"](changed))
+          except subprocess.CalledProcessError:
+              pass
+
+          violations = sorted(set(violations))
+          if violations:
+              print("BLOCKED: Autonomous PR touched protected paths:", violations)
+              sys.exit(1)
+          print("OK: No protected paths modified by autonomous PR.")
+          PY

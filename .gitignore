@@ -9,3 +9,9 @@ cloud-app/node_modules/
 *.log
 *.env
 .env.*
+
+# Private moderation audit logs & secrets (never commit)
+infra/triage/audit_log.jsonl
+*.pem
+*.key
+*credentials*.json

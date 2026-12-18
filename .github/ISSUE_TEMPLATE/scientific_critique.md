@@ -1,22 +1,19 @@
 ---
-name: Scientific Paper / Math Critique
-about: Challenge an equation, assumption, citation, or statistical claim in Paper 1 or Paper 2
-title: "[Science Review] "
-labels: scientific-review
+name: Scientific Peer Critique (Model, Math, or Papers)
+about: Challenge an equation, prior, statistical assumption, or physical parameterization in Paper I, Paper II, GAIA-HSMC, or GAIA-BSHP
+title: "[PEER CRITIQUE] "
+labels: ["intake:science"]
+assignees: []
 ---
 
-### Paper / Model Section
-- [ ] Paper 1: GAIA-HSMC Multi-GHG Tipping-Point Engine
-- [ ] Paper 2: Biological + Synthetic Intelligence Biosphere Habitability Probability
-- [ ] Quarterly Dispatch / Rationale
+### Target Paper or Module
+- [ ] Paper I — GAIA-HSMC v2.0 (`papers/paper1_gaia_hsmc.md`)
+- [ ] Paper II — GAIA-BSHP v1.1 (`papers/paper2_biosphere_habitability.md`)
+- [ ] Quarterly Nature-Style Dispatch
+- [ ] Backend Engine (`backend/engine/`)
 
-### Specific Assertion, Equation, or Citation
-Quote the exact equation, table, section, or line of code being challenged.
+### Section, Equation, or Claim Being Challenged
 
-### Scientific / Mathematical Critique
-Explain the discrepancy, counter-evidence, or recommended methodological revision (peer-reviewed references appreciated).
+### Detailed Critique & Supporting Literature / Math
 
-### Severity
-- [ ] Blocking scientific error
-- [ ] Calibration / uncertainty concern
-- [ ] Suggestion / literature addition
+### Suggested Fix or Sensitivity Test

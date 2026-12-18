@@ -177,10 +177,19 @@ export const McpPortalView: React.FC<McpPortalViewProps> = ({
   const [toolOutput, setToolOutput] = useState<string>('');
   const [activeToolName, setActiveToolName] = useState<string>('');
 
-  const origin =
-    typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://gaiatippingobservatory.com';
+  const origin = (() => {
+    const fallback = 'https://gaiatippingobservatory.com';
+    if (typeof window === 'undefined') return fallback;
+    try {
+      const parsed = new URL(window.location.origin);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // Fallback to canonical observatory origin
+    }
+    return fallback;
+  })();
   const mcpUrl = `${origin}/mcp`;
 
   const snippetByTab: Record<ClientTab, string> = {

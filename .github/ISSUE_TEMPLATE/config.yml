@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/irvinowens/gaia-tipping-observatory/security/advisories/new
+    about: Please report security bugs privately via GitHub Security Advisories—never in public issues.
+  - name: Live GAIA Tipping Observatory
+    url: https://gaiatippingobservatory.com
+    about: Explore the 3D Earth visualizer, quarterly Biosphere Habitability Index, scientific papers, and public MCP endpoint.

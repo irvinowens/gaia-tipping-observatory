@@ -21,12 +21,8 @@ export interface FirestoreErrorInfo {
   operationType: OperationType;
   path: string | null;
   authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
+    authenticated: boolean;
     isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: { providerId?: string | null; email?: string | null }[];
   };
 }
 
@@ -41,16 +37,12 @@ export function handleFirestoreError(
     operationType,
     path,
     authInfo: {
-      userId: u?.uid,
-      email: u?.email,
-      emailVerified: u?.emailVerified,
-      isAnonymous: u?.isAnonymous,
-      tenantId: u?.tenantId,
-      providerInfo: u?.providerData?.map((p) => ({ providerId: p.providerId, email: p.email })) || [],
+      authenticated: Boolean(u),
+      isAnonymous: u?.isAnonymous ?? null,
     },
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  console.error('Firestore Error:', errInfo.operationType, errInfo.path);
+  throw new Error(errInfo.error);
 }
 
 export async function signInWithGooglePopup(): Promise<{ user: User | null; fallbackUrl?: string; error?: string }> {
@@ -60,6 +52,10 @@ export async function signInWithGooglePopup(): Promise<{ user: User | null; fall
     window.location.replace(standaloneUrl.toString());
     return { user: null };
   }
+  const safeFallback =
+    standaloneUrl.protocol === 'https:' || standaloneUrl.protocol === 'http:'
+      ? standaloneUrl.toString()
+      : undefined;
 
   try {
     const provider = new GoogleAuthProvider();
@@ -77,7 +73,7 @@ export async function signInWithGooglePopup(): Promise<{ user: User | null; fall
     ) {
       return {
         user: null,
-        fallbackUrl: standaloneUrl.toString(),
+        fallbackUrl: safeFallback,
         error: 'Popup sign-in was blocked or restricted in this preview.',
       };
     }

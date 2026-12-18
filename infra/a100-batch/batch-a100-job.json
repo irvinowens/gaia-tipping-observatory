@@ -5,9 +5,9 @@
         "runnables": [
           {
             "container": {
-              "imageUri": "us-central1-docker.pkg.dev/neural-album-m3x0l/gaia-batch/gaia-hsmc-gpu:latest",
+              "imageUri": "us-central1-docker.pkg.dev/neural-album-m3x0l/gaia-batch/gaia-hsmc-gpu@sha256:d7838f459bd1b9bd8209b8137a0eb5bc308ff3f1d82c96d327e72f8e5e0c81ef",
               "entrypoint": "python3",
-              "commands": ["-m", "backend.engine.pipeline"]
+              "commands": ["-m", "backend.engine.pipeline", "--n-particles", "800"]
             }
           }
         ],

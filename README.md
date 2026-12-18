@@ -23,14 +23,17 @@ We warmly welcome constructive scientific review, mathematical challenges, data 
 - **Data Discrepancy:** Report telemetry lags, licensing/attribution issues, or suggest open real-time GHG sensor feeds using the *Data Discrepancy* template.
 - **Bug Report:** Report web, mobile, 3D globe, or MCP API bugs using the *Bug Report* template.
 
-Please review our [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before participating. Valid technical reports and scientific critiques are triaged and routed directly to our engineering and scientific review swarms for transparent resolution.
+Please review our [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before participating. Valid technical reports and scientific critiques are triaged and proposed as **Draft Pull Requests** requiring CI verification and human maintainer approval before merging to `main`.
+
+**Security Disclosures:** Please do **not** report security vulnerabilities in public issues. Follow [`SECURITY.md`](SECURITY.md) to submit a private GitHub Security Advisory.
 
 ---
 
 ## Quick Verification (Local)
 
 ```bash
-pytest -v backend/tests/test_engine.py
+PYTHONPATH=. pytest -v backend/tests/
+node --test cloud-app/security.test.js
 python -m backend.engine.pipeline
 python -m backend.benchmarks.validate
 python -m backend.engine.habitability
@@ -38,7 +41,9 @@ python -m backend.engine.habitability
 
 ---
 
-## Copyright & Disclaimer
+## License & Copyright
+
+Code is released under the [MIT License](LICENSE); scientific pre-prints (`papers/`) and quarterly dispatches are licensed under CC-BY-4.0. Observational datasets remain subject to their original open licenses documented in [`backend/data/DATA_LICENSES.md`](backend/data/DATA_LICENSES.md).
 
 Copyright © 2027 Irvin Owens Jr. The views and opinions expressed on this site and repository are solely those of Irvin Owens Jr. and do not represent the views, policies, or positions of his employer.
 

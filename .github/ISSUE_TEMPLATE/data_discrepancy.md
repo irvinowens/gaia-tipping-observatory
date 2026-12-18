@@ -1,13 +1,15 @@
 ---
-name: Observational Data / Forecast Discrepancy
-about: Report a sensor feed anomaly, threshold mismatch, or forecast-vs-observation drift
-title: "[Data] "
-labels: data-quality
+name: Data Discrepancy or Open Sensor Source Proposal
+about: Report a telemetry mismatch (NOAA/NASA) or suggest a compliant open real-time GHG/biosphere dataset
+title: "[DATA] "
+labels: ["intake:data"]
+assignees: []
 ---
 
-### Tipping Element / Dataset
-- Element ID or NOAA/NASA feed:
-- Quarter(s) affected:
+### Dataset / Sensor Network
+- **Name & Official HTTPS URL:**
+- **License / Terms of Use:** (e.g., Public Domain, CC0, CC-BY-4.0, ODbL)
 
-### Observed Discrepancy
-Describe the discrepancy against primary NOAA GML, NASA GISTEMP v4, NASA POWER MERRA-2, or regional observational records.
+### Details (Discrepancy or Integration Rationale)
+- **Physical variable & units:**
+- **Observed vs. expected behavior / calibration notes:**

@@ -228,24 +228,35 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
   const handleSubscribeWebhook = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanUrl = webhookInput.trim();
-    if (cleanUrl && !/^https?:\/\/.+/.test(cleanUrl)) {
-      setSubMessage('Webhook URL must start with http:// or https://');
+    if (cleanUrl && !/^https:\/\/[^/\s]+\.[^/\s]+/i.test(cleanUrl)) {
+      setSubMessage('Webhook URL must use https:// and a public domain name.');
       return;
     }
     const activeUser = await onEnsureSignedIn();
     if (!activeUser) return;
     try {
-      await addDoc(collection(db, 'alert_subscriptions'), {
-        ownerId: activeUser.uid,
-        label: cleanUrl ? `Webhook (${subTier}+)` : `Watchlist (${subTier}+)`,
-        webhookUrl: cleanUrl,
-        minTier: subTier,
-        minCertainty: subTier === 'CRITICAL' ? 0.65 : 0.45,
-        elementIds: [selectedElement.id],
-        createdAt: new Date().toISOString(),
+      const idToken = await activeUser.getIdToken();
+      const resp = await fetch('/api/alerts/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          label: cleanUrl ? `Webhook (${subTier}+)` : `Watchlist (${subTier}+)`,
+          webhookUrl: cleanUrl,
+          minTier: subTier,
+          minCertainty: subTier === 'CRITICAL' ? 0.65 : 0.45,
+          elementIds: [selectedElement.id],
+        }),
       });
+      if (!resp.ok) {
+        const errBody = await resp.json().catch(() => ({}));
+        setSubMessage(typeof errBody.error === 'string' ? errBody.error : 'Failed to save alert subscription.');
+        return;
+      }
       setWebhookInput('');
-      setSubMessage('Alert subscription saved to Firestore.');
+      setSubMessage('Alert subscription verified and saved.');
     } catch {
       setSubMessage('Failed to save alert subscription.');
     }
@@ -525,7 +536,7 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
           {notifStatus && (
             <div style={{ fontSize: 11.5, color: '#7dd3fc', padding: '7px 10px', background: 'rgba(14,165,233,0.14)', borderRadius: 8 }}>
               {notifStatus}
-              {authFallbackUrl && (
+              {authFallbackUrl && /^https?:\/\//i.test(authFallbackUrl) && (
                 <div style={{ marginTop: 4 }}>
                   <a href={authFallbackUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#fdba74', textDecoration: 'underline', fontWeight: 600 }}>
                     Open in Browser to Sign In

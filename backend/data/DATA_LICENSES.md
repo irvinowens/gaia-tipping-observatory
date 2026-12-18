@@ -1,6 +1,6 @@
 # GAIA Tipping Observatory — Open Data Sources, Licensing & Attribution Ledger
 
-This registry tracks every observational data feed assimilated into **GAIA-HSMC v2.0** and **GAIA-BSHP v1.1**, along with its exact license, redistribution/attribution terms, scientific validation status, and candidate real-time open greenhouse-gas / biosphere sensor networks evaluated monthly by the **GAIA Open Data Discovery & Compliance Swarm**.
+This registry tracks every observational data feed assimilated into **GAIA-HSMC v2.0** and **GAIA-BSHP v1.1**, along with its exact license, redistribution/attribution terms, scientific validation status, and candidate real-time open greenhouse-gas / biosphere sensor networks evaluated on a monthly review cadence by the Observatory's research and compliance team.
 
 ---
 
@@ -16,7 +16,7 @@ This registry tracks every observational data feed assimilated into **GAIA-HSMC 
 
 ## 2. Candidate Real-Time & Near-Real-Time Open GHG / Biosphere Networks (Monthly Discovery Queue)
 
-Evaluated monthly on the **1st of every month at 09:00 PT** by `open_data_scout` + `data_license_compliance_auditor` alongside the multidisciplinary scientist swarm (`environmental_scientist`, `physicist_chemist`, `pure_mathematician`) and `ethics_scientific_auditor`:
+Evaluated on a monthly review cadence by our open-data research, scientific modeling, and license-compliance reviewers (all proposed integrations are submitted as Draft Pull Requests requiring human approval before touching `main` or production infrastructure):
 
 | Candidate Network | Target Physical Signal | Direct GHG or Co-Stressor? | License / API Terms to Verify | Integration Priority |
 | :--- | :--- | :---: | :--- | :---: |
@@ -34,8 +34,9 @@ Evaluated monthly on the **1st of every month at 09:00 PT** by `open_data_scout`
 
 ## 3. Compliance Gate Rules (Zero Shortcuts)
 
-No newly discovered data source may be integrated into GAIA-HSMC, GAIA-BSHP, or production Cloud Run endpoints until ALL four gates pass:
-1. **License & ToS Clearance (`data_license_compliance_auditor`):** Confirmed compatible open license (`Public Domain`, `CC0`, `CC-BY-4.0`, `ODbL`, or explicitly permitted API terms), zero scraped/unauthorized data, and exact attribution text added to this ledger.
-2. **Physical & Statistical Rigor (`environmental_scientist` + `physicist_chemist` + `pure_mathematician`):** Sensor calibration drift, missing-data bias, and physical unit purity verified (never conflating aerosol proxies like PM2.5 with direct GHG concentrations).
-3. **Zero Regression (`pytest` + `validate.py`):** All 7 unit/conservation/parity tests pass, 6/6 IPCC AR6 physics checks pass, and blind-prior AUROC / hard red-noise FPR does not regress.
-4. **Paper & UI Attribution Sync (`paper_adversarial_ethics_reviewer` + `ethics_scientific_auditor`):** Paper I (`papers/paper1_gaia_hsmc.md`) and/or Paper II (`papers/paper2_biosphere_habitability.md`) updated with exact methodology, citations, and license-compliant acknowledgments before deploying and pushing to GitHub.
+No newly discovered data source may be integrated into GAIA-HSMC, GAIA-BSHP, or production Cloud Run endpoints until ALL five gates pass:
+1. **License & ToS Clearance:** Confirmed compatible open license (`Public Domain`, `CC0`, `CC-BY-4.0`, `ODbL`, or explicitly permitted API terms) verified directly against the provider's canonical HTTPS domain, zero scraped/unauthorized data, and exact attribution text added to this ledger.
+2. **Physical & Statistical Rigor:** Sensor calibration drift, missing-data bias, and physical unit purity verified (never conflating aerosol proxies like PM2.5 with direct GHG concentrations).
+3. **Ingestion Allowlist & Bounds Security:** Canonical HTTPS endpoint added to `ALLOWED_INGEST_HOSTS` in `backend/data/ingest.py` with byte caps and physical plausibility bounds.
+4. **Zero Regression (`pytest` + `validate.py`):** All unit/conservation/parity/security tests pass, 6/6 IPCC AR6 physics checks pass, and blind-prior AUROC / hard red-noise FPR does not regress.
+5. **Paper Attribution Sync & Human PR Approval:** Paper I (`papers/paper1_gaia_hsmc.md`) and/or Paper II (`papers/paper2_biosphere_habitability.md`) updated in a **Draft Pull Request** and approved by the human maintainer before merging to `main` or deploying.

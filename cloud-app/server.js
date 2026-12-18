@@ -3,11 +3,25 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { buildDiscoveryManifest, handleMcpRpc } from './mcp.js';
+import {
+  buildDiscoveryManifest,
+  handleMcpRpc,
+  MAX_MCP_BATCH_SIZE,
+  MAX_SIMULATIONS_PER_BATCH,
+} from './mcp.js';
 import { simulateClimateImpact, simulateSphericalDispersion } from './physics.js';
+import {
+  ALLOWED_WEB_ORIGINS,
+  getCanonicalBaseUrl,
+  runWithSimulationPermit,
+  validateSimulationParams,
+  validateWebhookUrl,
+} from './security.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const firebaseConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8'));
@@ -24,6 +38,9 @@ const seedGlobalState = JSON.parse(fs.readFileSync(path.join(seedDir, 'global_st
 const seedBenchmarks = JSON.parse(fs.readFileSync(path.join(seedDir, 'benchmarks.json'), 'utf8'));
 const seedHabitability = JSON.parse(fs.readFileSync(path.join(seedDir, 'habitability_index.json'), 'utf8'));
 const seedDispatch = JSON.parse(fs.readFileSync(path.join(seedDir, 'quarterly_dispatch.json'), 'utf8'));
+const VALID_ELEMENT_IDS = new Set(seedGlobalState.elements.map((e) => e.id));
+const MAX_SUBSCRIPTIONS_PER_USER = 10;
+
 const seedPapers = [
   {
     id: 'paper1',
@@ -46,83 +63,98 @@ let cachedBenchmarks = null;
 let cachedHabitability = null;
 let cachedDispatch = null;
 let cacheTimestamp = 0;
+
+let cachedReviews = null;
+let reviewsCacheTimestamp = 0;
+let seedInFlightPromise = null;
 const CACHE_TTL_MS = 60_000;
 
-async function ensureFirestoreSeeded() {
-  try {
-    const snapRef = db.collection('observatory_snapshots').doc('latest');
-    const existing = await snapRef.get();
-    const needsRefresh =
-      !existing.exists ||
-      existing.data()?.generated_utc !== seedGlobalState.generated_utc ||
-      existing.data()?.habitability_updated_utc !== seedHabitability.updated_utc;
+function asyncHandler(fn) {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
 
-    if (needsRefresh) {
-      // Clear stale climate_alerts documents before writing audited v2.0 alerts
-      const oldAlertsSnap = await db.collection('climate_alerts').get();
-      const batch = db.batch();
-      for (const docSnap of oldAlertsSnap.docs) {
-        batch.delete(docSnap.ref);
-      }
+function ensureFirestoreSeeded() {
+  if (seedInFlightPromise) return seedInFlightPromise;
+  seedInFlightPromise = (async () => {
+    try {
+      const snapRef = db.collection('observatory_snapshots').doc('latest');
+      const existing = await snapRef.get();
+      const needsRefresh =
+        !existing.exists ||
+        existing.data()?.generated_utc !== seedGlobalState.generated_utc ||
+        existing.data()?.habitability_updated_utc !== seedHabitability.updated_utc;
 
-      batch.set(snapRef, {
-        engine_version: seedGlobalState.engine_version,
-        generated_utc: seedGlobalState.generated_utc,
-        habitability_updated_utc: seedHabitability.updated_utc,
-        manifest: seedGlobalState.manifest,
-        global_timeseries: seedGlobalState.global_timeseries,
-        spatial_warming_pattern: seedGlobalState.spatial_warming_pattern,
-        benchmarks: seedBenchmarks,
-        habitability: seedHabitability,
-        quarterly_dispatch: seedDispatch,
-      });
-
-      for (const el of seedGlobalState.elements) {
-        const docData = {
-          ...el,
-          alert_tier: el.forecast.alert_tier,
-          expected_tipping_quarter: el.forecast.expected_tipping_quarter,
-        };
-        if (docData.dispersion && Array.isArray(docData.dispersion.snapshots)) {
-          docData.dispersion = {
-            ...docData.dispersion,
-            snapshots: docData.dispersion.snapshots.map((s) => ({
-              day: s.day,
-              peak_sfc: s.peak_sfc,
-              mean_col: s.mean_col,
-              nh_fraction: s.nh_fraction,
-              sh_fraction: s.sh_fraction,
-              puffs: s.puffs,
-            })),
-          };
+      if (needsRefresh) {
+        const oldAlertsSnap = await db.collection('climate_alerts').get();
+        const batch = db.batch();
+        for (const docSnap of oldAlertsSnap.docs) {
+          batch.delete(docSnap.ref);
         }
-        batch.set(db.collection('tipping_elements').doc(el.id), docData);
+
+        batch.set(snapRef, {
+          engine_version: seedGlobalState.engine_version,
+          generated_utc: seedGlobalState.generated_utc,
+          habitability_updated_utc: seedHabitability.updated_utc,
+          manifest: seedGlobalState.manifest,
+          global_timeseries: seedGlobalState.global_timeseries,
+          spatial_warming_pattern: seedGlobalState.spatial_warming_pattern,
+          benchmarks: seedBenchmarks,
+          habitability: seedHabitability,
+          quarterly_dispatch: seedDispatch,
+        });
+
+        for (const el of seedGlobalState.elements) {
+          const docData = {
+            ...el,
+            alert_tier: el.forecast.alert_tier,
+            expected_tipping_quarter: el.forecast.expected_tipping_quarter,
+          };
+          if (docData.dispersion && Array.isArray(docData.dispersion.snapshots)) {
+            docData.dispersion = {
+              ...docData.dispersion,
+              snapshots: docData.dispersion.snapshots.map((s) => ({
+                day: s.day,
+                peak_sfc: s.peak_sfc,
+                mean_col: s.mean_col,
+                nh_fraction: s.nh_fraction,
+                sh_fraction: s.sh_fraction,
+                puffs: s.puffs,
+              })),
+            };
+          }
+          batch.set(db.collection('tipping_elements').doc(el.id), docData);
+        }
+
+        for (const al of seedGlobalState.alerts) {
+          batch.set(db.collection('climate_alerts').doc(al.alert_id), al);
+        }
+
+        const gaiaRow = seedBenchmarks.leaderboard.find((r) => r.model === 'GAIA_HSMC');
+        batch.set(db.collection('quarterly_reviews').doc('2026-Q3-v2-audited'), {
+          review_id: '2026-Q3-v2-audited',
+          quarter: seedHabitability.quarter_label || '2026-Q3',
+          status: 'VERIFIED_AUDITED',
+          auroc: gaiaRow?.auroc ?? 0.8369,
+          quarter_mae: gaiaRow?.quarter_mae ?? 14.23,
+          habitability_pct: seedHabitability.headline_probability_pct,
+          summary:
+            `GAIA-HSMC v2.0 & GAIA-BSHP v1.1 audited release verified against 183 complete quarters (1981-Q1 to 2026-Q3). Passed 6/6 IPCC AR6 physics checks, 7/7 unit/conservation/parity tests, 0.0% hard red-noise FPR, 0.8369 AUROC across 189 blind-prior trials, and unanimous internal adversarial + ethics sign-off. Biosphere Habitability Index: ${seedHabitability.headline_probability_pct}% (envelope ${seedHabitability.structural_range_pct[0]}%–${seedHabitability.structural_range_pct[1]}%).`,
+          completed_utc: new Date().toISOString(),
+        });
+
+        await batch.commit();
+        cachedState = null;
+        cacheTimestamp = 0;
+        cachedReviews = null;
+        reviewsCacheTimestamp = 0;
       }
-
-      for (const al of seedGlobalState.alerts) {
-        batch.set(db.collection('climate_alerts').doc(al.alert_id), al);
-      }
-
-      const gaiaRow = seedBenchmarks.leaderboard.find((r) => r.model === 'GAIA_HSMC');
-      batch.set(db.collection('quarterly_reviews').doc('2026-Q3-v2-audited'), {
-        review_id: '2026-Q3-v2-audited',
-        quarter: seedHabitability.quarter_label || '2026-Q3',
-        status: 'VERIFIED_AUDITED',
-        auroc: gaiaRow?.auroc ?? 0.8369,
-        quarter_mae: gaiaRow?.quarter_mae ?? 14.23,
-        habitability_pct: seedHabitability.headline_probability_pct,
-        summary:
-          `GAIA-HSMC v2.0 & GAIA-BSHP v1.1 audited release verified against 183 complete quarters (1981-Q1 to 2026-Q3). Passed 6/6 IPCC AR6 physics checks, 7/7 unit/conservation/parity tests, 0.0% hard red-noise FPR, 0.8369 AUROC across 189 blind-prior trials, and unanimous internal adversarial + ethics sign-off. Biosphere Habitability Index: ${seedHabitability.headline_probability_pct}% (envelope ${seedHabitability.structural_range_pct[0]}%–${seedHabitability.structural_range_pct[1]}%).`,
-        completed_utc: new Date().toISOString(),
-      });
-
-      await batch.commit();
-      cachedState = null;
-      cacheTimestamp = 0;
+    } catch (err) {
+      console.error('Firestore seed check error:', err instanceof Error ? err.message : String(err));
     }
-  } catch (err) {
-    console.error('Firestore seed check error:', err instanceof Error ? err.message : String(err));
-  }
+  })();
+  return seedInFlightPromise;
 }
 
 async function getGlobalStateFromFirestore() {
@@ -186,11 +218,17 @@ async function getDispatchFromFirestore() {
 }
 
 async function getQuarterlyReviewsFromFirestore() {
+  const now = Date.now();
+  if (cachedReviews && now - reviewsCacheTimestamp < CACHE_TTL_MS) {
+    return cachedReviews;
+  }
   try {
     const snap = await db.collection('quarterly_reviews').orderBy('completed_utc', 'desc').limit(12).get();
-    return snap.docs.map((d) => d.data());
+    cachedReviews = snap.docs.map((d) => d.data());
+    reviewsCacheTimestamp = now;
+    return cachedReviews;
   } catch {
-    return [];
+    return cachedReviews || [];
   }
 }
 
@@ -207,73 +245,206 @@ async function requireAuth(req, res, next) {
 }
 
 const app = express();
-app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        connectSrc: [
+          "'self'",
+          'https://*.googleapis.com',
+          'https://*.firebaseio.com',
+          'https://identitytoolkit.googleapis.com',
+          'https://securetoken.googleapis.com',
+          'https://firestore.googleapis.com',
+        ],
+        frameSrc: ["'self'", 'https://*.firebaseapp.com', 'https://accounts.google.com'],
+        frameAncestors: ["'none'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    crossOriginEmbedderPolicy: false,
+    frameguard: { action: 'deny' },
+    hsts: { maxAge: 31536000, includeSubDomains: true },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
+
+// Split CORS policies: open on public read/MCP endpoints, explicit allowlist on authenticated/compute endpoints
+const publicCors = cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Accept', 'Mcp-Session-Id'],
+});
+
+const restrictedCors = cors({
+  origin(origin, cb) {
+    if (!origin || ALLOWED_WEB_ORIGINS.has(origin)) {
+      return cb(null, true);
+    }
+    const err = new Error('Origin not allowed by CORS policy');
+    err.statusCode = 403;
+    return cb(err);
+  },
+  methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+});
+
+app.use(express.json({ limit: '64kb' }));
+
+// Rate limiters protecting Cloud Run CPU, Firestore quota, and billing
+const generalApiLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Rate limit exceeded. Please retry in a minute.' },
+});
+
+const simulateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Simulation rate limit exceeded (15 requests/minute).' },
+});
+
+const mcpLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    jsonrpc: '2.0',
+    id: null,
+    error: { code: -32029, message: 'MCP rate limit exceeded (60 requests/minute).' },
+  },
+});
+
+const authWriteLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Subscription write rate limit exceeded.' },
+});
+
+app.use('/api', generalApiLimiter);
 
 // --- Public Scientific, Habitability, Editorial & Telemetry Endpoints ---
-app.get('/api/health', async (_req, res) => {
-  const [state, hab] = await Promise.all([getGlobalStateFromFirestore(), getHabitabilityFromFirestore()]);
-  res.json({
-    status: 'ok',
-    engine_version: state.engine_version,
-    habitability_version: hab.model_version,
-    habitability_pct: hab.headline_probability_pct,
-    generated_utc: state.generated_utc,
-    manifest: state.manifest,
-    n_elements: state.elements.length,
-    n_alerts: state.alerts.length,
-    mcp_endpoint: '/mcp',
-  });
-});
+app.get(
+  '/api/health',
+  publicCors,
+  asyncHandler(async (_req, res) => {
+    const [state, hab] = await Promise.all([getGlobalStateFromFirestore(), getHabitabilityFromFirestore()]);
+    res.json({
+      status: 'ok',
+      engine_version: state.engine_version,
+      habitability_version: hab.model_version,
+      habitability_pct: hab.headline_probability_pct,
+      generated_utc: state.generated_utc,
+      manifest: state.manifest,
+      n_elements: state.elements.length,
+      n_alerts: state.alerts.length,
+      mcp_endpoint: '/mcp',
+    });
+  })
+);
 
-app.get('/api/global-state', async (_req, res) => {
-  res.json(await getGlobalStateFromFirestore());
-});
+app.get(
+  '/api/global-state',
+  publicCors,
+  asyncHandler(async (_req, res) => {
+    res.json(await getGlobalStateFromFirestore());
+  })
+);
 
-app.get('/api/benchmarks', async (_req, res) => {
-  res.json(await getBenchmarksFromFirestore());
-});
+app.get(
+  '/api/benchmarks',
+  publicCors,
+  asyncHandler(async (_req, res) => {
+    res.json(await getBenchmarksFromFirestore());
+  })
+);
 
-app.get('/api/habitability', async (_req, res) => {
-  res.json(await getHabitabilityFromFirestore());
-});
+app.get(
+  '/api/habitability',
+  publicCors,
+  asyncHandler(async (_req, res) => {
+    res.json(await getHabitabilityFromFirestore());
+  })
+);
 
-app.get('/api/dispatch', async (_req, res) => {
-  res.json(await getDispatchFromFirestore());
-});
+app.get(
+  '/api/dispatch',
+  publicCors,
+  asyncHandler(async (_req, res) => {
+    res.json(await getDispatchFromFirestore());
+  })
+);
 
-app.get('/api/papers', (_req, res) => {
+app.get('/api/papers', publicCors, (_req, res) => {
   res.json({ papers: seedPapers });
 });
 
-app.get('/api/quarterly-reviews', async (_req, res) => {
-  res.json({ reviews: await getQuarterlyReviewsFromFirestore() });
-});
+app.get(
+  '/api/quarterly-reviews',
+  publicCors,
+  asyncHandler(async (_req, res) => {
+    res.json({ reviews: await getQuarterlyReviewsFromFirestore() });
+  })
+);
 
-app.get('/api/alerts', async (req, res) => {
-  const minCert = Number(req.query.min_certainty || 0);
-  const state = await getGlobalStateFromFirestore();
-  const alerts = state.alerts.filter((a) => (a.certainty_score ?? 0) >= minCert);
-  res.json({ generated_utc: state.generated_utc, count: alerts.length, alerts });
-});
+app.get(
+  '/api/alerts',
+  publicCors,
+  asyncHandler(async (req, res) => {
+    const rawCert = req.query.min_certainty;
+    const minCert = rawCert === undefined ? 0 : Number(rawCert);
+    if (!Number.isFinite(minCert) || minCert < 0 || minCert > 1) {
+      return res.status(400).json({ error: 'min_certainty must be a finite number between 0 and 1.' });
+    }
+    const state = await getGlobalStateFromFirestore();
+    const alerts = state.alerts.filter((a) => (a.certainty_score ?? 0) >= minCert);
+    return res.json({ generated_utc: state.generated_utc, count: alerts.length, alerts });
+  })
+);
 
-app.get('/api/alerts/rss', async (req, res) => {
-  const state = await getGlobalStateFromFirestore();
-  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const proto = req.headers['x-forwarded-proto'] || req.protocol;
-  const baseUrl = `${proto}://${req.get('host')}`;
-  const items = state.alerts
-    .map(
-      (a) => `    <item>
+app.get(
+  '/api/alerts/rss',
+  publicCors,
+  asyncHandler(async (req, res) => {
+    const state = await getGlobalStateFromFirestore();
+    const esc = (s) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    const baseUrl = getCanonicalBaseUrl(req);
+    const items = state.alerts
+      .map(
+        (a) => `    <item>
       <title>${esc(a.headline)}</title>
       <guid isPermaLink="false">${esc(a.alert_id)}</guid>
       <pubDate>${esc(a.issued_utc)}</pubDate>
       <category>${esc(a.tier)}</category>
       <description>${esc(a.summary)}</description>
     </item>`
-    )
-    .join('\n');
-  res.type('application/rss+xml').send(`<?xml version="1.0" encoding="UTF-8"?>
+      )
+      .join('\n');
+    res.type('application/rss+xml').send(`<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
     <title>GAIA Tipping Observatory — Global GHG Alerts</title>
@@ -283,70 +454,151 @@ app.get('/api/alerts/rss', async (req, res) => {
 ${items}
   </channel>
 </rss>`);
-});
+  })
+);
 
-app.post('/api/simulate/release', async (req, res) => {
-  const state = await getGlobalStateFromFirestore();
-  const { element_id, source_lat, source_lon, gas, multiplier = 1.0, start_quarter = 3 } = req.body || {};
-  const el = element_id ? state.elements.find((e) => e.id === element_id) : null;
-  const mult = Math.max(0.2, Math.min(5.0, Number(multiplier) || 1.0));
-  const targetGas = ['CO2', 'CH4', 'N2O'].includes(gas) ? gas : el?.primary_gas || 'CH4';
-  const lat = Number(source_lat ?? el?.center_lat ?? 68.5);
-  const lon = Number(source_lon ?? el?.center_lon ?? 145.0);
-  const co2Yr = (el ? el.peak_release.Gt_CO2_yr : targetGas === 'CO2' ? 2.0 : 0.2) * mult;
-  const ch4Yr = (el ? el.peak_release.Mt_CH4_yr : targetGas === 'CH4' ? 35.0 : 2.0) * mult;
-  const n2oYr = (el ? el.peak_release.Mt_N2O_yr : targetGas === 'N2O' ? 2.0 : 0.05) * mult;
-  const massKg = targetGas === 'CO2' ? co2Yr * 0.25 * 1e12 : targetGas === 'CH4' ? ch4Yr * 0.25 * 1e9 : n2oYr * 0.25 * 1e9;
+app.options('/api/simulate/release', restrictedCors);
+app.post(
+  '/api/simulate/release',
+  restrictedCors,
+  simulateLimiter,
+  asyncHandler(async (req, res) => {
+    const state = await getGlobalStateFromFirestore();
+    const checked = validateSimulationParams(req.body, state.elements);
+    if (!checked.ok) {
+      return res.status(400).json({ error: checked.error });
+    }
+    const { el, multiplier: mult, gas: targetGas, lat, lon, startQuarter } = checked;
+    const co2Yr = (el ? el.peak_release.Gt_CO2_yr : targetGas === 'CO2' ? 2.0 : 0.2) * mult;
+    const ch4Yr = (el ? el.peak_release.Mt_CH4_yr : targetGas === 'CH4' ? 35.0 : 2.0) * mult;
+    const n2oYr = (el ? el.peak_release.Mt_N2O_yr : targetGas === 'N2O' ? 2.0 : 0.05) * mult;
+    const massKg = targetGas === 'CO2' ? co2Yr * 0.25 * 1e12 : targetGas === 'CH4' ? ch4Yr * 0.25 * 1e9 : n2oYr * 0.25 * 1e9;
 
-  const climate_impact = simulateClimateImpact({
-    baseCO2: state.manifest.latest_co2_gl_ppm,
-    baseCH4: state.manifest.latest_ch4_gl_ppb,
-    baseN2O: state.manifest.latest_n2o_gl_ppb,
-    baseDT: state.manifest.trailing_5yr_global_dT_pi_C ?? state.manifest.latest_global_dT_pi_C,
-    co2GtYr: co2Yr,
-    ch4MtYr: ch4Yr,
-    n2oMtYr: n2oYr,
-    tauRiseYr: el?.tau_rise_yr ?? 12.0,
-    tauDecayYr: el?.tau_decay_yr ?? 85.0,
-    ancientCH4: el ? Boolean(el.ch4_is_ancient_carbon) : true,
-  });
-  const dispersion = simulateSphericalDispersion({
-    sourceLat: lat,
-    sourceLon: lon,
-    gas: targetGas,
-    releaseMassKg: massKg,
-    startQuarter: Math.max(1, Math.min(4, Number(start_quarter) || 3)),
-  });
-  res.json({ dispersion, climate_impact });
-});
+    const { climate_impact, dispersion } = await runWithSimulationPermit(() => ({
+      climate_impact: simulateClimateImpact({
+        baseCO2: state.manifest.latest_co2_gl_ppm,
+        baseCH4: state.manifest.latest_ch4_gl_ppb,
+        baseN2O: state.manifest.latest_n2o_gl_ppb,
+        baseDT: state.manifest.trailing_5yr_global_dT_pi_C ?? state.manifest.latest_global_dT_pi_C,
+        co2GtYr: co2Yr,
+        ch4MtYr: ch4Yr,
+        n2oMtYr: n2oYr,
+        tauRiseYr: el?.tau_rise_yr ?? 12.0,
+        tauDecayYr: el?.tau_decay_yr ?? 85.0,
+        ancientCH4: el ? Boolean(el.ch4_is_ancient_carbon) : true,
+      }),
+      dispersion: simulateSphericalDispersion({
+        sourceLat: lat,
+        sourceLon: lon,
+        gas: targetGas,
+        releaseMassKg: massKg,
+        startQuarter,
+      }),
+    }));
 
-// --- Authenticated User Endpoints (Firebase Admin verifyIdToken + Firestore) ---
-app.post('/api/alerts/subscribe', requireAuth, async (req, res) => {
-  const { label = 'Observatory Subscriber', webhookUrl = '', minTier = 'WARNING', minCertainty = 0.5, elementIds = [] } = req.body || {};
-  if (!['WATCH', 'ADVISORY', 'WARNING', 'CRITICAL'].includes(minTier)) {
-    return res.status(400).json({ error: 'Invalid minTier' });
-  }
-  const cleanUrl = String(webhookUrl || '').trim();
-  if (cleanUrl && !/^https?:\/\/.+/.test(cleanUrl)) {
-    return res.status(400).json({ error: 'webhookUrl must start with http:// or https://' });
-  }
-  const doc = {
-    ownerId: req.user.uid,
-    label: String(label).slice(0, 120),
-    webhookUrl: cleanUrl.slice(0, 512),
-    minTier,
-    minCertainty: Math.max(0, Math.min(1, Number(minCertainty) || 0.5)),
-    elementIds: Array.isArray(elementIds) ? elementIds.slice(0, 15).map(String) : [],
-    createdAt: new Date().toISOString(),
-  };
-  const ref = await db.collection('alert_subscriptions').add(doc);
-  res.status(201).json({ id: ref.id, ...doc });
-});
+    return res.json({ dispersion, climate_impact });
+  })
+);
 
-app.get('/api/alerts/subscriptions', requireAuth, async (req, res) => {
-  const snap = await db.collection('alert_subscriptions').where('ownerId', '==', req.user.uid).limit(25).get();
-  res.json({ subscriptions: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });
-});
+// --- Authenticated User Endpoints (Firebase Admin verifyIdToken + SSRF & Quota Enforced) ---
+app.options('/api/alerts/subscribe', restrictedCors);
+app.post(
+  '/api/alerts/subscribe',
+  restrictedCors,
+  authWriteLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const {
+      label = 'Observatory Subscriber',
+      webhookUrl = '',
+      minTier = 'WARNING',
+      minCertainty = 0.5,
+      elementIds = [],
+    } = req.body || {};
+
+    if (!['WATCH', 'ADVISORY', 'WARNING', 'CRITICAL'].includes(minTier)) {
+      return res.status(400).json({ error: 'Invalid minTier' });
+    }
+
+    const certNum = Number(minCertainty);
+    if (!Number.isFinite(certNum) || certNum < 0 || certNum > 1) {
+      return res.status(400).json({ error: 'minCertainty must be between 0 and 1' });
+    }
+
+    const webhookCheck = await validateWebhookUrl(webhookUrl);
+    if (!webhookCheck.ok) {
+      return res.status(400).json({ error: webhookCheck.error });
+    }
+
+    if (!Array.isArray(elementIds) || elementIds.length > 15) {
+      return res.status(400).json({ error: 'elementIds must be an array of up to 15 valid element IDs.' });
+    }
+    const cleanElementIds = [];
+    for (const rawId of elementIds) {
+      const sid = String(rawId);
+      if (!VALID_ELEMENT_IDS.has(sid)) {
+        return res.status(400).json({ error: 'elementIds contains an unrecognized tipping element ID.' });
+      }
+      if (!cleanElementIds.includes(sid)) cleanElementIds.push(sid);
+    }
+
+    const existingSnap = await db
+      .collection('alert_subscriptions')
+      .where('ownerId', '==', req.user.uid)
+      .limit(MAX_SUBSCRIPTIONS_PER_USER + 1)
+      .get();
+    if (existingSnap.size >= MAX_SUBSCRIPTIONS_PER_USER) {
+      return res.status(429).json({
+        error: `Maximum of ${MAX_SUBSCRIPTIONS_PER_USER} alert subscriptions per account reached. Delete an old subscription first.`,
+      });
+    }
+
+    const cleanLabel = String(label || 'Observatory Subscriber').trim().slice(0, 120) || 'Observatory Subscriber';
+    const doc = {
+      ownerId: req.user.uid,
+      label: cleanLabel,
+      webhookUrl: webhookCheck.url,
+      minTier,
+      minCertainty: certNum,
+      elementIds: cleanElementIds,
+      createdAt: new Date().toISOString(),
+    };
+    const ref = await db.collection('alert_subscriptions').add(doc);
+    return res.status(201).json({ id: ref.id, ...doc });
+  })
+);
+
+app.options('/api/alerts/subscriptions', restrictedCors);
+app.get(
+  '/api/alerts/subscriptions',
+  restrictedCors,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const snap = await db.collection('alert_subscriptions').where('ownerId', '==', req.user.uid).limit(25).get();
+    res.json({ subscriptions: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });
+  })
+);
+
+app.options('/api/alerts/subscriptions/:id', restrictedCors);
+app.delete(
+  '/api/alerts/subscriptions/:id',
+  restrictedCors,
+  authWriteLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const subId = String(req.params.id || '');
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(subId)) {
+      return res.status(400).json({ error: 'Invalid subscription ID.' });
+    }
+    const ref = db.collection('alert_subscriptions').doc(subId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data()?.ownerId !== req.user.uid) {
+      return res.status(404).json({ error: 'Subscription not found.' });
+    }
+    await ref.delete();
+    return res.status(204).end();
+  })
+);
 
 // --- Public Publishable Model Context Protocol (MCP) Endpoints ---
 const dataProvider = {
@@ -359,43 +611,98 @@ const dataProvider = {
 
 const publicDir = path.join(__dirname, 'public');
 
-app.get('/.well-known/mcp.json', (req, res) => {
-  const proto = req.headers['x-forwarded-proto'] || req.protocol;
-  res.json(buildDiscoveryManifest(`${proto}://${req.get('host')}`));
+app.get('/.well-known/mcp.json', publicCors, (req, res) => {
+  res.json(buildDiscoveryManifest(getCanonicalBaseUrl(req)));
 });
 
 // Content-negotiated GET /mcp: serves interactive MCP Portal HTML to browsers, Discovery JSON to API/MCP clients
-app.get('/mcp', (req, res) => {
+app.get('/mcp', publicCors, (req, res) => {
   const wantsHtml = req.headers.accept && req.headers.accept.includes('text/html') && req.query.format !== 'json';
   if (wantsHtml && fs.existsSync(path.join(publicDir, 'index.html'))) {
     return res.sendFile(path.join(publicDir, 'index.html'));
   }
-  const proto = req.headers['x-forwarded-proto'] || req.protocol;
-  return res.json(buildDiscoveryManifest(`${proto}://${req.get('host')}`));
+  return res.json(buildDiscoveryManifest(getCanonicalBaseUrl(req)));
 });
 
-app.post('/mcp', async (req, res) => {
-  const body = req.body;
-  if (Array.isArray(body)) {
-    const responses = (await Promise.all(body.map((item) => handleMcpRpc(item, dataProvider)))).filter(Boolean);
-    return res.json(responses);
-  }
-  const reply = await handleMcpRpc(body, dataProvider);
-  if (reply === null) return res.status(202).end();
-  return res.json(reply);
-});
+app.options('/mcp', publicCors);
+app.post(
+  '/mcp',
+  publicCors,
+  mcpLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body;
+    if (Array.isArray(body)) {
+      if (body.length === 0 || body.length > MAX_MCP_BATCH_SIZE) {
+        return res.status(400).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: {
+            code: -32600,
+            message: `JSON-RPC batch must contain between 1 and ${MAX_MCP_BATCH_SIZE} requests.`,
+          },
+        });
+      }
+      const responses = [];
+      let simCount = 0;
+      for (const item of body) {
+        const isSim =
+          item &&
+          typeof item === 'object' &&
+          item.method === 'tools/call' &&
+          item.params?.name === 'gaia_simulate_dispersion_and_warming';
+        if (isSim) {
+          simCount += 1;
+          if (simCount > MAX_SIMULATIONS_PER_BATCH) {
+            responses.push({
+              jsonrpc: '2.0',
+              id: typeof item.id === 'string' || typeof item.id === 'number' ? item.id : null,
+              error: {
+                code: -32029,
+                message: `At most ${MAX_SIMULATIONS_PER_BATCH} simulation call is permitted per MCP batch.`,
+              },
+            });
+            continue;
+          }
+        }
+        const reply = await handleMcpRpc(item, dataProvider);
+        if (reply !== null) responses.push(reply);
+      }
+      return res.json(responses);
+    }
+
+    const reply = await handleMcpRpc(body, dataProvider);
+    if (reply === null) return res.status(202).end();
+    return res.json(reply);
+  })
+);
 
 // Serve built 4-View Public Website & 3D Earth PWA
 if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
+  app.use(express.static(publicDir, { dotfiles: 'deny' }));
   app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 }
+
+// Global 4-argument Express error handler (prevents stack trace leakage & Express 4 unhandled rejections)
+app.use((err, _req, res, _next) => {
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request payload too large (64KB limit).' });
+  }
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Malformed JSON request body.' });
+  }
+  const status = err && Number.isInteger(err.statusCode) && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+  if (status >= 500) {
+    console.error('Unhandled API error:', err instanceof Error ? err.message : String(err));
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+  return res.status(status).json({ error: err.message || 'Request rejected' });
+});
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 
 ensureFirestoreSeeded().finally(() => {
   app.listen(PORT, HOST, () => {
-    console.log(`GAIA Tipping Observatory v2.0 + MCP Server listening at http://localhost:${PORT}`);
+    console.log(`GAIA Tipping Observatory v2.0 + MCP Server listening on port ${PORT}`);
   });
 });

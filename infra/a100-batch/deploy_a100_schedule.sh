@@ -1,24 +1,28 @@
 #!/usr/bin/env bash
-# Periodic A100 GPU Batch Pipeline Deployment Script for GAIA-HSMC
-# Requires an upgraded (billing-enabled) GCP project with Compute Engine, Cloud Batch,
-# and Cloud Scheduler APIs enabled.
+# Periodic A100 GPU Batch Pipeline Deployment Script for GAIA-HSMC v2.0
+# Requires a billing-enabled GCP project with Compute Engine, Cloud Batch,
+# Artifact Registry, and Cloud Scheduler APIs enabled.
 #
-# Estimated cost: ~34 GPU-hrs/mo on Spot A100 (~$40-$60/mo) or On-Demand L4 (~$24/mo).
-#
-# Schedule:
-#   1. Daily 06:00 UTC   — Fast TROPOMI/FIRMS shock & live wind 3D dispersion (~25 min)
-#   2. Weekly Sun 03:00  — 50,000-particle gridded SMC assimilation (~1.5 hrs)
-#   3. Monthly 16th 04:00 — Deep NASA GISTEMP/NOAA GML recalibration & cascade ensemble (~5 hrs)
+# Least-Privilege IAM Separation (Red Team Hardened):
+#   - SCHEDULER_SA (gaia-scheduler-invoker): ONLY roles/batch.jobsEditor + roles/iam.serviceAccountUser on BATCH_SA
+#   - BATCH_SA     (gaia-batch-runner):      ONLY roles/batch.agentReporter, roles/logging.logWriter,
+#                                            roles/artifactregistry.reader, roles/datastore.user (NO batch.jobsEditor!)
+#   - IMAGE_URI MUST be pinned to an immutable @sha256:<digest> in Artifact Registry.
 
 set -euo pipefail
 
-PROJECT_ID="${PROJECT_ID:-neural-album-m3x0l}"
+PROJECT_ID="${PROJECT_ID:?Set PROJECT_ID (e.g., export PROJECT_ID=my-gcp-project)}"
 REGION="${REGION:-us-central1}"
-SERVICE_ACCOUNT="${SERVICE_ACCOUNT:-gaia-batch-runner@${PROJECT_ID}.iam.gserviceaccount.com}"
-IMAGE_URI="gcr.io/${PROJECT_ID}/gaia-hsmc-gpu:latest"
+SCHEDULER_SA="${SCHEDULER_SA:-gaia-scheduler-invoker@${PROJECT_ID}.iam.gserviceaccount.com}"
+BATCH_SA="${BATCH_SA:-gaia-batch-runner@${PROJECT_ID}.iam.gserviceaccount.com}"
+IMAGE_DIGEST="${IMAGE_DIGEST:?Set IMAGE_DIGEST (e.g., sha256:...) from Artifact Registry}"
+IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/gaia-batch/gaia-hsmc-gpu@${IMAGE_DIGEST}"
 
-echo "=== 1. Creating Cloud Batch A100 Job Template (Spot GPU, auto-terminates on exit) ==="
-cat <<EOF > batch-a100-job.json
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RENDERED_JOB="$(mktemp /tmp/gaia-batch-job.XXXXXX.json)"
+trap 'rm -f "${RENDERED_JOB}"' EXIT
+
+cat <<EOF > "${RENDERED_JOB}"
 {
   "taskGroups": [
     {
@@ -28,7 +32,7 @@ cat <<EOF > batch-a100-job.json
             "container": {
               "imageUri": "${IMAGE_URI}",
               "entrypoint": "python3",
-              "commands": ["-m", "backend.engine.pipeline", "--gpu-particles", "50000", "--sync-firestore", "gaia-tipping-db"]
+              "commands": ["-m", "backend.engine.pipeline", "--n-particles", "800"]
             }
           }
         ],
@@ -58,7 +62,7 @@ cat <<EOF > batch-a100-job.json
       }
     ],
     "serviceAccount": {
-      "email": "${SERVICE_ACCOUNT}"
+      "email": "${BATCH_SA}"
     }
   },
   "logsPolicy": {
@@ -67,29 +71,21 @@ cat <<EOF > batch-a100-job.json
 }
 EOF
 
-echo "=== 2. Cloud Scheduler Commands (Run after upgrading project & enabling batch/cloudscheduler APIs) ==="
-cat <<'CMDS'
-# Daily Fast Shock & Dispersion Pass (06:00 UTC)
-gcloud scheduler jobs create http gaia-daily-shock-pass \
-  --project="${PROJECT_ID}" --location="${REGION}" \
-  --schedule="0 6 * * *" --time-zone="UTC" \
-  --uri="https://batch.googleapis.com/v1/projects/${PROJECT_ID}/locations/${REGION}/jobs" \
-  --http-method=POST --oauth-service-account-email="${SERVICE_ACCOUNT}" \
-  --message-body-from-file=batch-a100-job.json
+echo "Rendered digest-pinned Cloud Batch template to ${RENDERED_JOB} (checked-in ${SCRIPT_DIR}/batch-a100-job.json untouched)."
+echo "=== Cloud Scheduler Update Commands (using dedicated SCHEDULER_SA=${SCHEDULER_SA}) ==="
+cat <<CMDS
+gcloud scheduler jobs update http gaia-daily-shock-pass \\
+  --project="${PROJECT_ID}" --location="${REGION}" \\
+  --oauth-service-account-email="${SCHEDULER_SA}" \\
+  --message-body-from-file="${RENDERED_JOB}"
 
-# Weekly 50k-Particle Gridded Assimilation (Sundays 03:00 UTC)
-gcloud scheduler jobs create http gaia-weekly-gridded-smc \
-  --project="${PROJECT_ID}" --location="${REGION}" \
-  --schedule="0 3 * * 0" --time-zone="UTC" \
-  --uri="https://batch.googleapis.com/v1/projects/${PROJECT_ID}/locations/${REGION}/jobs" \
-  --http-method=POST --oauth-service-account-email="${SERVICE_ACCOUNT}" \
-  --message-body-from-file=batch-a100-job.json
+gcloud scheduler jobs update http gaia-weekly-gridded-smc \\
+  --project="${PROJECT_ID}" --location="${REGION}" \\
+  --oauth-service-account-email="${SCHEDULER_SA}" \\
+  --message-body-from-file="${RENDERED_JOB}"
 
-# Monthly Deep Recalibration & Multi-Element Cascades (16th 04:00 UTC)
-gcloud scheduler jobs create http gaia-monthly-deep-recal \
-  --project="${PROJECT_ID}" --location="${REGION}" \
-  --schedule="0 4 16 * *" --time-zone="UTC" \
-  --uri="https://batch.googleapis.com/v1/projects/${PROJECT_ID}/locations/${REGION}/jobs" \
-  --http-method=POST --oauth-service-account-email="${SERVICE_ACCOUNT}" \
-  --message-body-from-file=batch-a100-job.json
+gcloud scheduler jobs update http gaia-monthly-deep-recal \\
+  --project="${PROJECT_ID}" --location="${REGION}" \\
+  --oauth-service-account-email="${SCHEDULER_SA}" \\
+  --message-body-from-file="${RENDERED_JOB}"
 CMDS

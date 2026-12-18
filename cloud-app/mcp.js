@@ -8,6 +8,11 @@
  */
 
 import { simulateClimateImpact, simulateSphericalDispersion } from './physics.js';
+import { runWithSimulationPermit, validateSimulationParams } from './security.js';
+
+export const MAX_MCP_BATCH_SIZE = 5;
+export const MAX_SIMULATIONS_PER_BATCH = 1;
+const ALLOWED_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2024-11-05']);
 
 export const MCP_SERVER_INFO = {
   name: 'gaia-tipping-observatory',
@@ -166,7 +171,7 @@ export const MCP_PROMPTS = [
 ];
 
 export function buildDiscoveryManifest(baseUrl) {
-  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const cleanBase = String(baseUrl || 'https://gaiatippingobservatory.com').replace(/\/+$/, '');
   return {
     mcp_version: '2025-03-26',
     server: MCP_SERVER_INFO,
@@ -180,6 +185,11 @@ export function buildDiscoveryManifest(baseUrl) {
       resources: true,
       prompts: true,
     },
+    limits: {
+      max_batch_size: MAX_MCP_BATCH_SIZE,
+      max_simulations_per_batch: MAX_SIMULATIONS_PER_BATCH,
+      rate_limit_rpm: 60,
+    },
     tools: MCP_TOOLS.map((t) => ({ name: t.name, description: t.description })),
     resources: MCP_RESOURCES.map((r) => ({ uri: r.uri, name: r.name })),
     client_config_example: {
@@ -192,12 +202,29 @@ export function buildDiscoveryManifest(baseUrl) {
   };
 }
 
+function sanitizeJsonRpcId(id) {
+  if (typeof id === 'string') return id.slice(0, 128);
+  if (typeof id === 'number' && Number.isFinite(id)) return id;
+  return null;
+}
+
 export async function handleMcpRpc(body, dataProvider) {
-  const { jsonrpc, id, method, params = {} } = body || {};
-  if (jsonrpc !== '2.0' || !method) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return {
       jsonrpc: '2.0',
-      id: id ?? null,
+      id: null,
+      error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request' },
+    };
+  }
+
+  const { jsonrpc, method } = body;
+  const id = sanitizeJsonRpcId(body.id);
+  const params = body.params && typeof body.params === 'object' && !Array.isArray(body.params) ? body.params : {};
+
+  if (jsonrpc !== '2.0' || typeof method !== 'string' || method.length === 0 || method.length > 64) {
+    return {
+      jsonrpc: '2.0',
+      id,
       error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request' },
     };
   }
@@ -208,11 +235,13 @@ export async function handleMcpRpc(body, dataProvider) {
 
   try {
     if (method === 'initialize') {
+      const requestedVer = typeof params.protocolVersion === 'string' ? params.protocolVersion : '2025-03-26';
+      const protocolVersion = ALLOWED_PROTOCOL_VERSIONS.has(requestedVer) ? requestedVer : '2025-03-26';
       return {
         jsonrpc: '2.0',
         id,
         result: {
-          protocolVersion: params.protocolVersion || '2025-03-26',
+          protocolVersion,
           serverInfo: MCP_SERVER_INFO,
           capabilities: {
             tools: { listChanged: false },
@@ -240,7 +269,8 @@ export async function handleMcpRpc(body, dataProvider) {
     }
 
     if (method === 'prompts/get') {
-      const focus = params.arguments?.focus_region || 'all global tipping systems';
+      const rawFocus = typeof params.arguments?.focus_region === 'string' ? params.arguments.focus_region : '';
+      const cleanFocus = rawFocus.replace(/[^A-Za-z0-9 ,._-]/g, '').trim().slice(0, 80) || 'all global tipping systems';
       return {
         jsonrpc: '2.0',
         id,
@@ -251,7 +281,7 @@ export async function handleMcpRpc(body, dataProvider) {
               role: 'user',
               content: {
                 type: 'text',
-                text: `Query gaia_get_habitability_index, gaia_get_high_certainty_alerts, and gaia_get_global_overview for ${focus}, then summarize the Biosphere Habitability Index, active forcing-proximity vs. CSD-supported alerts, dominant GHGs, and 25-year global & Arctic temperature impacts.`,
+                text: `Query gaia_get_habitability_index, gaia_get_high_certainty_alerts, and gaia_get_global_overview for ${cleanFocus}, then summarize the Biosphere Habitability Index, active forcing-proximity vs. CSD-supported alerts, dominant GHGs, and 25-year global & Arctic temperature impacts.`,
               },
             },
           ],
@@ -260,7 +290,7 @@ export async function handleMcpRpc(body, dataProvider) {
     }
 
     if (method === 'resources/read') {
-      const uri = params.uri;
+      const uri = typeof params.uri === 'string' ? params.uri : '';
       let payload;
       if (uri === 'gaia://habitability-index') {
         payload = await dataProvider.getHabitability();
@@ -291,7 +321,7 @@ export async function handleMcpRpc(body, dataProvider) {
       } else if (uri === 'gaia://benchmarks') {
         payload = await dataProvider.getBenchmarks();
       } else {
-        return { jsonrpc: '2.0', id, error: { code: -32002, message: `Unknown resource URI: ${uri}` } };
+        return { jsonrpc: '2.0', id, error: { code: -32002, message: 'Unknown resource URI.' } };
       }
       return {
         jsonrpc: '2.0',
@@ -303,13 +333,13 @@ export async function handleMcpRpc(body, dataProvider) {
     }
 
     if (method === 'tools/call') {
-      const toolName = params.name;
-      const args = params.arguments || {};
+      const toolName = typeof params.name === 'string' ? params.name : '';
+      const args = params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments) ? params.arguments : {};
       let out;
 
       if (toolName === 'gaia_get_habitability_index') {
         const hab = await dataProvider.getHabitability();
-        if (args.include_trajectories) {
+        if (args.include_trajectories === true) {
           out = hab;
         } else {
           const stripTraj = (r) => {
@@ -356,19 +386,20 @@ export async function handleMcpRpc(body, dataProvider) {
         };
       } else if (toolName === 'gaia_get_tipping_forecast') {
         const state = await dataProvider.getGlobalState();
-        const el = state.elements.find((e) => e.id === args.element_id);
+        const elId = typeof args.element_id === 'string' ? args.element_id : '';
+        const el = state.elements.find((e) => e.id === elId);
         if (!el) {
           return {
             jsonrpc: '2.0',
             id,
             result: {
               isError: true,
-              content: [{ type: 'text', text: `Unknown element_id '${args.element_id}'. Valid IDs: ${state.elements.map((x) => x.id).join(', ')}` }],
+              content: [{ type: 'text', text: `Unknown element_id. Valid IDs: ${state.elements.map((x) => x.id).join(', ')}` }],
             },
           };
         }
         const fc = { ...el.forecast };
-        if (!args.include_quarterly_pmf) delete fc.quarterly_forecast;
+        if (args.include_quarterly_pmf !== true) delete fc.quarterly_forecast;
         out = {
           id: el.id,
           name: el.name,
@@ -385,44 +416,51 @@ export async function handleMcpRpc(body, dataProvider) {
       } else if (toolName === 'gaia_get_high_certainty_alerts') {
         const state = await dataProvider.getGlobalState();
         const rank = { CRITICAL: 3, WARNING: 2, ADVISORY: 1, WATCH: 0 };
-        const minR = rank[args.min_tier || 'ADVISORY'] ?? 1;
+        const tierArg = args.min_tier === undefined ? 'ADVISORY' : String(args.min_tier);
+        if (!Object.hasOwn(rank, tierArg)) {
+          return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Invalid min_tier parameter.' } };
+        }
+        const minR = rank[tierArg];
         out = {
           generated_utc: state.generated_utc,
           alerts: state.alerts.filter((a) => (rank[a.tier] ?? 0) >= minR),
         };
       } else if (toolName === 'gaia_simulate_dispersion_and_warming') {
         const state = await dataProvider.getGlobalState();
-        const el = args.element_id ? state.elements.find((e) => e.id === args.element_id) : null;
-        const mult = Math.max(0.2, Math.min(5.0, Number(args.multiplier ?? 1.0)));
-        const gas = args.gas || el?.primary_gas || 'CH4';
-        const lat = Number(args.source_lat ?? el?.center_lat ?? 68.5);
-        const lon = Number(args.source_lon ?? el?.center_lon ?? 145.0);
-        const co2Yr = (el ? el.peak_release.Gt_CO2_yr : (gas === 'CO2' ? 2.0 : 0.2)) * mult;
-        const ch4Yr = (el ? el.peak_release.Mt_CH4_yr : (gas === 'CH4' ? 35.0 : 2.0)) * mult;
-        const n2oYr = (el ? el.peak_release.Mt_N2O_yr : (gas === 'N2O' ? 2.0 : 0.05)) * mult;
+        const checked = validateSimulationParams(args, state.elements);
+        if (!checked.ok) {
+          return { jsonrpc: '2.0', id, error: { code: -32602, message: checked.error } };
+        }
+        const { el, multiplier: mult, gas, lat, lon, startQuarter } = checked;
+        const co2Yr = (el ? el.peak_release.Gt_CO2_yr : gas === 'CO2' ? 2.0 : 0.2) * mult;
+        const ch4Yr = (el ? el.peak_release.Mt_CH4_yr : gas === 'CH4' ? 35.0 : 2.0) * mult;
+        const n2oYr = (el ? el.peak_release.Mt_N2O_yr : gas === 'N2O' ? 2.0 : 0.05) * mult;
         const massKg = gas === 'CO2' ? co2Yr * 0.25 * 1e12 : gas === 'CH4' ? ch4Yr * 0.25 * 1e9 : n2oYr * 0.25 * 1e9;
 
-        const impact = simulateClimateImpact({
-          baseCO2: state.manifest.latest_co2_gl_ppm,
-          baseCH4: state.manifest.latest_ch4_gl_ppb,
-          baseN2O: state.manifest.latest_n2o_gl_ppb,
-          baseDT: state.manifest.trailing_5yr_global_dT_pi_C ?? state.manifest.latest_global_dT_pi_C,
-          co2GtYr: co2Yr,
-          ch4MtYr: ch4Yr,
-          n2oMtYr: n2oYr,
-          tauRiseYr: el?.tau_rise_yr ?? 12.0,
-          tauDecayYr: el?.tau_decay_yr ?? 85.0,
-          ancientCH4: el ? Boolean(el.ch4_is_ancient_carbon) : true,
-        });
-        const disp = simulateSphericalDispersion({
-          sourceLat: lat,
-          sourceLon: lon,
-          gas,
-          releaseMassKg: massKg,
-          startQuarter: Number(args.start_quarter ?? 3),
-        });
+        const { impact, disp } = await runWithSimulationPermit(() => ({
+          impact: simulateClimateImpact({
+            baseCO2: state.manifest.latest_co2_gl_ppm,
+            baseCH4: state.manifest.latest_ch4_gl_ppb,
+            baseN2O: state.manifest.latest_n2o_gl_ppb,
+            baseDT: state.manifest.trailing_5yr_global_dT_pi_C ?? state.manifest.latest_global_dT_pi_C,
+            co2GtYr: co2Yr,
+            ch4MtYr: ch4Yr,
+            n2oMtYr: n2oYr,
+            tauRiseYr: el?.tau_rise_yr ?? 12.0,
+            tauDecayYr: el?.tau_decay_yr ?? 85.0,
+            ancientCH4: el ? Boolean(el.ch4_is_ancient_carbon) : true,
+          }),
+          disp: simulateSphericalDispersion({
+            sourceLat: lat,
+            sourceLon: lon,
+            gas,
+            releaseMassKg: massKg,
+            startQuarter,
+          }),
+        }));
+
         out = {
-          scenario: { element_id: el?.id || 'custom', lat, lon, gas, multiplier: mult },
+          scenario: { element_id: el?.id || 'custom', lat, lon, gas, multiplier: mult, start_quarter: startQuarter },
           climate_impact_summary: impact.summary,
           dispersion_summary: disp.snapshots.map((s) => ({
             day: s.day,
@@ -439,7 +477,7 @@ export async function handleMcpRpc(body, dataProvider) {
       } else if (toolName === 'gaia_get_quarterly_review_log') {
         out = { reviews: await dataProvider.getQuarterlyReviews() };
       } else {
-        return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${toolName}` } };
+        return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Unknown MCP tool.' } };
       }
 
       return {
@@ -451,12 +489,20 @@ export async function handleMcpRpc(body, dataProvider) {
       };
     }
 
-    return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unsupported MCP method: ${method}` } };
+    return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Unsupported MCP method.' } };
   } catch (err) {
+    if (err && typeof err === 'object' && err.rpcCode === -32029) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32029, message: err.message },
+      };
+    }
+    console.error('MCP RPC error:', err instanceof Error ? err.message : String(err));
     return {
       jsonrpc: '2.0',
       id,
-      error: { code: -32603, message: err instanceof Error ? err.message : String(err) },
+      error: { code: -32603, message: 'Internal server error' },
     };
   }
 }

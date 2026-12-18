@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@types/katex": "^0.16.8",
+    "dompurify": "^3.5.1",
     "firebase": "^13.5.1",
     "katex": "^0.19.1",
     "lucide-react": "^0.468.0",
@@ -21,6 +21,8 @@
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@types/dompurify": "^3.0.5",
+    "@types/katex": "^0.16.8",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.172.0",

@@ -3,7 +3,7 @@
 **Authors:** GAIA Tipping Observatory Multidisciplinary Research Collective *(Earth System Biogeochemistry, Atmospheric Physics & Chemistry, Stochastic Dynamical Systems, and Internal Adversarial Audit Panel)*  
 **Version:** 2.0 (Internally Audited Pre-Print — 2026-Q3 Data Assimilation)  
 **Date:** December 18, 2026  
-**Code & Reproducibility:** Private pre-release repository `irvinowens/gaia-tipping-observatory`; live MCP endpoint `/mcp`
+**Code & Reproducibility:** Public open repository `https://github.com/irvinowens/gaia-tipping-observatory`; live MCP endpoint `https://gaiatippingobservatory.com/mcp`
 
 ---
 
