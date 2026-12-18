@@ -860,6 +860,29 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
               </div>
             </>
           )}
+
+          <div style={{ paddingTop: 4, display: 'flex', justifyContent: 'center' }}>
+            <a
+              href="https://antigravity.google/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                padding: '6px 12px',
+                borderRadius: 999,
+                border: '1px solid var(--orb-border)',
+                background: 'rgba(6, 12, 24, 0.72)',
+                color: 'var(--orb-text-secondary)',
+                fontSize: 11,
+                fontWeight: 500,
+              }}
+            >
+              <img src="/antigravity-logo.svg" alt="Google Antigravity logo" width={15} height={15} />
+              <span>Made and maintained with Antigravity</span>
+            </a>
+          </div>
         </div>
       </aside>
 
@@ -935,6 +958,18 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* Bottom-Center Orbital Credit Badge (Desktop) */}
+      <a
+        href="https://antigravity.google/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`orb-ag-badge ${!desktopDrawerOpen ? 'drawer-closed' : ''}`}
+        aria-label="Made and maintained with Antigravity"
+      >
+        <img src="/antigravity-logo.svg" alt="Google Antigravity logo" width={16} height={16} />
+        <span>Made and maintained with Antigravity</span>
+      </a>
     </div>
   );
 };

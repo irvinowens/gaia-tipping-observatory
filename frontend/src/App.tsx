@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { SiteNav, SiteRoute } from './components/SiteNav';
+import { SiteFooter } from './components/SiteFooter';
 import { HomeDispatchView } from './views/HomeDispatchView';
 import { GlobeObservatoryView } from './views/GlobeObservatoryView';
 import { ScientificPapersView } from './views/ScientificPapersView';
@@ -176,6 +177,14 @@ export const App: React.FC = () => {
         <McpPortalView
           globalState={globalState}
           benchmarks={benchmarks}
+          habitability={habitability}
+          githubUrl={GITHUB_REPO_URL}
+        />
+      )}
+
+      {route !== 'globe' && (
+        <SiteFooter
+          globalState={globalState}
           habitability={habitability}
           githubUrl={GITHUB_REPO_URL}
         />

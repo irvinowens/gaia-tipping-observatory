@@ -429,23 +429,6 @@ export const HomeDispatchView: React.FC<HomeDispatchViewProps> = ({
           </article>
         </div>
       </section>
-
-      <footer className="site-footer">
-        <div className="ed-container footer-grid">
-          <div>
-            <strong>GAIA Tipping Observatory</strong> &bull; {habitability.model_version} &bull; {globalState.engine_version}
-            <div style={{ marginTop: 4 }}>
-              Data sources: NOAA Global Monitoring Laboratory, NASA GISTEMP v4, NASA POWER MERRA-2. Quarterly audit cadence: Jan / Apr / Jul / Oct 18.
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <a href={githubUrl} target="_blank" rel="noopener noreferrer">Source Repository</a>
-            <a href={`${githubUrl}/issues`} target="_blank" rel="noopener noreferrer">Report Bug / Critique Paper</a>
-            <a href="/api/alerts/rss" target="_blank" rel="noopener noreferrer">RSS Alerts Feed</a>
-            <a href="/.well-known/mcp.json" target="_blank" rel="noopener noreferrer">MCP Discovery JSON</a>
-          </div>
-        </div>
-      </footer>
     </main>
   );
 };

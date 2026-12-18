@@ -989,11 +989,57 @@
 }
 
 /* --- MCP & API Developer Portal --- */
+.usecase-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.usecase-card {
+  background: var(--ed-surface);
+  border: 1px solid var(--ed-border);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.param-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.param-pill {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--ed-surface-alt);
+  border: 1px solid var(--ed-border);
+  color: var(--ed-ink-secondary);
+}
+
+.agent-prompt-sample {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ed-ink);
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--ed-bg);
+  border-left: 3px solid var(--ed-emerald);
+}
+
 .mcp-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 24px;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 .mcp-card {
@@ -1057,13 +1103,51 @@
   align-items: center;
 }
 
+.footer-right-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.ag-credit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  background: var(--ed-bg);
+  border: 1px solid var(--ed-border-strong);
+  color: var(--ed-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.ag-credit-badge:hover {
+  text-decoration: none;
+  border-color: var(--ed-ink);
+  background: var(--ed-surface-alt);
+}
+
+.ag-credit-logo {
+  display: block;
+  flex-shrink: 0;
+}
+
 /* --- Responsive Breakpoints --- */
 @media (max-width: 960px) {
   .hero-grid,
   .suite-grid,
+  .usecase-grid,
   .mcp-grid,
   .paper-switcher {
     grid-template-columns: 1fr;
+  }
+
+  .footer-right-col {
+    align-items: flex-start;
   }
 
   .telemetry-ribbon {
