@@ -109,7 +109,12 @@ export const SiteNav: React.FC<SiteNavProps> = ({
                   <span className="hide-sm">Sign out</span>
                 </button>
               ) : (
-                <button id="btn-sign-in" className="nav-gh-link" onClick={onSignIn}>
+                <button
+                  id="btn-sign-in"
+                  className="nav-gh-link"
+                  onClick={onSignIn}
+                  title="Sign in with Google to save custom scenarios and manage tipping-point alert subscriptions"
+                >
                   <LogIn size={14} />
                   <span className="hide-sm">Sign in</span>
                 </button>

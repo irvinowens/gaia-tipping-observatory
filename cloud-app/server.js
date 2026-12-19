@@ -253,19 +253,20 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        scriptSrc: ["'self'", 'https://apis.google.com', 'https://accounts.google.com'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://lh3.googleusercontent.com'],
         connectSrc: [
           "'self'",
           'https://*.googleapis.com',
           'https://*.firebaseio.com',
+          'https://neural-album-m3x0l.firebaseapp.com',
           'https://identitytoolkit.googleapis.com',
           'https://securetoken.googleapis.com',
           'https://firestore.googleapis.com',
         ],
-        frameSrc: ["'self'", 'https://*.firebaseapp.com', 'https://accounts.google.com'],
+        frameSrc: ["'self'", 'https://neural-album-m3x0l.firebaseapp.com', 'https://accounts.google.com'],
         frameAncestors: ["'none'"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],

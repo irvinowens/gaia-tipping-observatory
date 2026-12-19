@@ -58,6 +58,7 @@ export const App: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(null);
   const [authFallbackUrl, setAuthFallbackUrl] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   // Toggle Editorial Daylight vs Orbital Night body lock cleanly
   useEffect(() => {
@@ -117,22 +118,32 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, (u) => setUser(u));
+    return onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      if (u) {
+        setAuthError(null);
+        setAuthFallbackUrl(null);
+      }
+    });
   }, []);
 
   const ensureSignedIn = async (): Promise<User | null> => {
     if (auth.currentUser) return auth.currentUser;
+    setAuthError(null);
     const res = await signInWithGooglePopup();
     if (res.fallbackUrl) setAuthFallbackUrl(res.fallbackUrl);
+    if (res.error) setAuthError(res.error);
     return res.user;
   };
 
   const handleSignIn = async () => {
     setAuthFallbackUrl(null);
+    setAuthError(null);
     await ensureSignedIn();
   };
 
   const handleSignOut = async () => {
+    setAuthError(null);
     await signOutUser();
   };
 
@@ -166,6 +177,7 @@ export const App: React.FC = () => {
           user={user}
           onEnsureSignedIn={ensureSignedIn}
           authFallbackUrl={authFallbackUrl}
+          authError={authError}
         />
       )}
 

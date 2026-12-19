@@ -63,6 +63,7 @@ interface GlobeObservatoryViewProps {
   user: User | null;
   onEnsureSignedIn: () => Promise<User | null>;
   authFallbackUrl: string | null;
+  authError?: string | null;
 }
 
 export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
@@ -71,6 +72,7 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
   user,
   onEnsureSignedIn,
   authFallbackUrl,
+  authError,
 }) => {
   const [selectedId, setSelectedId] = useState<string>(
     globalState.alerts[0]?.element_id || globalState.elements[0]?.id || ''
@@ -533,9 +535,9 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
             </button>
           </div>
 
-          {notifStatus && (
-            <div style={{ fontSize: 11.5, color: '#7dd3fc', padding: '7px 10px', background: 'rgba(14,165,233,0.14)', borderRadius: 8 }}>
-              {notifStatus}
+          {(notifStatus || authError) && (
+            <div style={{ fontSize: 11.5, color: authError ? '#fdba74' : '#7dd3fc', padding: '7px 10px', background: authError ? 'rgba(234,88,12,0.16)' : 'rgba(14,165,233,0.14)', borderRadius: 8 }}>
+              {authError || notifStatus}
               {authFallbackUrl && /^https?:\/\//i.test(authFallbackUrl) && (
                 <div style={{ marginTop: 4 }}>
                   <a href={authFallbackUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#fdba74', textDecoration: 'underline', fontWeight: 600 }}>
