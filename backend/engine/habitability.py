@@ -49,7 +49,7 @@ GLOBAL_STATE_PATH = CACHE_DIR / "global_state.json"
 BASELINE_FOSSIL_CO2_GT_YR = 37.4
 BASELINE_LULUCF_CO2_GT_YR = 4.1
 TCRE_CENTRAL_K_PER_TTC = 1.65   # IPCC AR6 WG1 SPM best estimate
-TCRE_SD_K_PER_TTC = 0.65        # Matches IPCC AR6 66% likely interval [1.0, 2.3] K/TtC (~+-0.954*sigma)
+TCRE_SD_K_PER_TTC = 0.65        # ±1.0*sigma central 68.3% Gaussian interval [1.00, 2.30] K/TtC (clipped to [0.85, 3.20]), matching IPCC AR6 >=66% likely range
 CO2_TO_C = 12.011 / 44.0095     # 0.272918 GtC / GtCO2
 
 

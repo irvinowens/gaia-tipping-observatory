@@ -15,3 +15,6 @@ infra/triage/audit_log.jsonl
 *.pem
 *.key
 *credentials*.json
+
+# Lean 4 build & Mathlib cache (reproducible via `lake exe cache get && lake build`)
+formal_verification/.lake/

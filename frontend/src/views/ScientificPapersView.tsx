@@ -218,12 +218,12 @@ export const ScientificPapersView: React.FC<ScientificPapersViewProps> = ({ pape
               <BookOpen size={12} />
               <span>Open Scientific Pre-Prints &amp; Mathematical Specifications</span>
             </span>
-            <span className="eyebrow-meta">Typeset with KaTeX &bull; 100% Verified Against Live Telemetry</span>
+            <span className="eyebrow-meta">Typeset with KaTeX &bull; 51 Lean 4.14.0 Machine-Checked Theorems &bull; Verified Against Live Telemetry</span>
           </div>
           <div className="section-header-ed" style={{ marginBottom: 0 }}>
             <h2>Two Audited Papers Underlying the GAIA Observatory</h2>
             <p>
-              Every differential equation, stochastic survival hazard, IPCC AR6 verification benchmark, and Monte Carlo prior behind our tipping forecasts and Biosphere Habitability Index is published in full below for external review.
+              Every differential equation, stochastic survival hazard, IPCC AR6 verification benchmark, and Monte Carlo prior behind our tipping forecasts and Biosphere Habitability Index is published in full below and machine-checked in Lean 4 for external review.
             </p>
           </div>
 
@@ -247,7 +247,15 @@ export const ScientificPapersView: React.FC<ScientificPapersViewProps> = ({ pape
       <div className="ed-container">
         <div className="paper-toolbar">
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ed-ink-muted)' }}>
-            Source file: <code>papers/{activePaper?.filename}</code>
+            Source file: <code>papers/{activePaper?.filename}</code> &bull; Lean 4 proofs:{' '}
+            <a
+              href={`${githubUrl}/tree/main/formal_verification/GaiaFormal`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'inherit', textDecoration: 'underline' }}
+            >
+              <code>formal_verification/GaiaFormal/</code>
+            </a>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button className="btn-secondary-ed" style={{ padding: '8px 14px', fontSize: 13 }} onClick={() => window.print()}>

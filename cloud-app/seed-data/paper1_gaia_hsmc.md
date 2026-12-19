@@ -1,7 +1,7 @@
 # GAIA-HSMC: A Singularity-Free Hybrid Stochastic–Mechanistic Bayesian Engine for Multi-Greenhouse-Gas Environmental Tipping-Point Hazard Forecasting and Coupled Atmospheric Attribution
 
 **Authors:** GAIA Tipping Observatory Multidisciplinary Research Collective *(Earth System Biogeochemistry, Atmospheric Physics & Chemistry, Stochastic Dynamical Systems, and Internal Adversarial Audit Panel)*  
-**Version:** 2.0 (Internally Audited Pre-Print — 2026-Q3 Data Assimilation)  
+**Version:** 2.0 (Internally Audited & Lean 4 Formally Verified Pre-Print — 2026-Q3 Data Assimilation)  
 **Date:** December 18, 2026  
 **Code & Reproducibility:** Public open repository `https://github.com/irvinowens/gaia-tipping-observatory`; live MCP endpoint `https://gaiatippingobservatory.com/mcp`
 
@@ -56,7 +56,7 @@ Following Armstrong McKay et al. (2022), Lenton et al. (2023), IPCC AR6 WG1 Ch. 
 | **South Asia N₂O Hotspot** | Chronic Biogeochemical Hotspot | $\text{N}_2\text{O}$ | 1.8 – 2.5 – 3.5 | 0.29 | 15 / 60 |
 | **ESAS Subsea Hydrates** | Centennial Diffusive Reservoir | $\text{CH}_4$ | 2.5 – 3.5 – 5.0 | 0.29 | 40 / 180 |
 
-*\*Amazon central threshold reflects compounded $>20\%$ deforestation + warming (Flores et al., 2024); climate-only threshold is $\sim 3.5\,^\circ\text{C}$ (Armstrong McKay et al., 2022). †Congo drying shifts anaerobic peat to aerobic $\text{CO}_2$ oxidation ($+0.62\text{ GtCO}_2/\text{yr}$) while suppressing wetland $\text{CH}_4$ ($-1.8\text{ Mt CH}_4/\text{yr}$), netting $0.57\text{ GtCO}_2\text{e/yr}$. Ancient carbon $\text{CH}_4$ uses IPCC AR6 $\text{GWP}_{100}=29.8$; biogenic uses $27.0$; $\text{N}_2\text{O}$ uses $273$.*
+*\*Amazon central threshold reflects compounded $>20\%$ deforestation + warming (Flores et al., 2024); climate-only threshold is $\sim 3.5\,^\circ\text{C}$ (Armstrong McKay et al., 2022). †Congo drying shifts anaerobic peat to aerobic $\text{CO}_2$ oxidation ($+0.62\text{ GtCO}_2/\text{yr}$) and soil $\text{N}_2\text{O}$ ($+0.03\text{ Mt N}_2\text{O/yr}$ at $\text{GWP}_{100}=273$) while suppressing wetland $\text{CH}_4$ ($-1.8\text{ Mt CH}_4/\text{yr}$ at ancient-peat $\text{GWP}_{100}=29.8$), netting $0.62 - 0.0018\times 29.8 + 0.00003\times 273 = 0.57455 \approx 0.57\text{ GtCO}_2\text{e/yr}$ (`backend/data/catalog.py`). Ancient carbon $\text{CH}_4$ uses IPCC AR6 $\text{GWP}_{100}=29.8$; biogenic uses $27.0$; $\text{N}_2\text{O}$ uses $273$.*
 
 ### 2.3 Dimensionally Consistent Observation Channels
 
@@ -95,9 +95,9 @@ GAIA-HSMC runs $N = 800$ particles for the criticality hypothesis $\mathcal{H}_1
 
 To prevent correlated residuals from inflating model odds over long records, step log marginal likelihood ratios are tempered ($\beta_{\text{lik}} = 0.35$) and discounted ($\rho_{\text{BF}} = 0.985$):
 $$\log\mathrm{BF}_{10}(t) = \rho_{\text{BF}}\,\log\mathrm{BF}_{10}(t-1) + \text{clip}\!\left(\beta_{\text{lik}}\left(\log Z_{1,t} - \log Z_{0,t}\right), -1.5, 1.5\right).$$
-Forward survival distributions over $K = 100$ future quarters (25 years) propagate stochastic forcing velocity $r_\tau$ across multi-scenario drift multipliers ($[0.70, 1.00, 1.25]$) via 3-point Gauss–Legendre quadrature, while enforcing a **structural prior-uncertainty floor** ($\text{std}(\mu_{\text{crit}}) \ge 0.55\,\sigma_{\text{lit}}$ prior to fold crossing; Ben-Yami et al., 2024). Unconditional probabilities are reported via **Bayesian Model Averaging (BMA)**:
+Forward survival distributions over $K = 100$ future quarters (25 years) propagate stochastic forcing velocity $r_\tau$ across multi-scenario drift multipliers ($[0.70, 1.00, 1.25]$) via 3-point Gauss–Legendre quadrature, while enforcing a **structural prior-uncertainty floor** ($\text{std}(\mu_{\text{crit}}) \ge 0.55\,\sigma_{\text{lit}}$ prior to fold crossing; Ben-Yami et al., 2024). Unconditional probabilities are reported via **Bayesian Model Averaging (BMA)** under equal prior model odds $P(\mathcal{H}_1) = P(\mathcal{H}_0) = \tfrac{1}{2}$ and zero bifurcation hazard under the stable colored-noise null $P(T \le t \mid \mathcal{H}_0) = 0$, using the tempered and discounted posterior model weight:
 $$P_{\text{BMA}}(T \le t) = P(\mathcal{H}_1 \mid y_{1:T})\,P(T \le t \mid \mathcal{H}_1), \qquad P(\mathcal{H}_1 \mid y_{1:T}) = \sigma(\log\mathrm{BF}_{10}).$$
-Operational alerts are **conjunctively gated**: `CRITICAL` and `WARNING` tiers require BOTH a core/regional onset regime type AND empirical `csd_supported` confirmation ($\log\mathrm{BF}_{10} \ge 2.3$ [$\mathrm{BF}_{10}\ge 10$] AND 2D-OU $\hat{\lambda} < 1.25\text{ yr}^{-1}$). Centennial reservoirs and chronic hotspots cannot trigger fold-collapse alerts.
+Operational alerts are **conjunctively gated**: `CRITICAL` and `WARNING` tiers require BOTH a core/regional onset regime type AND empirical `csd_supported` confirmation ($\log\mathrm{BF}_{10} \ge 2.3$—equivalently $\mathrm{BF}_{10} \ge e^{2.3} \approx 9.974$, matching Jeffreys' strong-evidence threshold $\ln 10 \approx 2.303$ to within $0.26\%$—AND 2D-OU $\hat{\lambda} < 1.25\text{ yr}^{-1}$). Centennial reservoirs and chronic hotspots cannot trigger fold-collapse alerts.
 
 ---
 
@@ -130,6 +130,8 @@ All 6 IPCC AR6 physics checks and all 7 automated unit/conservation tests pass (
 | 3D Dispersion Global Mass Cons. (Jan & Jul ITCZ) | $<10^{-10}$ (Py & Node.js) | Exact solid-angle integral | PASS |
 | Thomson (1987) Vertical Well-Mixedness (48h, 4,000 pcls) | $18.12\%$ in PBL | $17.88\%$ analytical $\exp(-z/H)$ ($\pm 2.5\text{ pp}$) | PASS |
 | 2D-OU Red-Noise Separation (10-trial median on S2) | $\hat{\lambda} = 1.633$ | True $\lambda = 1.60$ ($2.1\%$ error) | PASS |
+
+**Machine-Checked Mathematical Verification (Lean 4.14.0 + Mathlib):** The core real-valued analytical derivations and invariants of Paper I are formally machine-checked in Lean 4.14.0 (`formal_verification/GaiaFormal/Paper1_HSMC.lean` [26 theorems] and `formal_verification/GaiaFormal/Paper1_AtmosphereDispersion.lean` [14 theorems] — 40 theorems total, verified via `lake build` with zero `sorry`s, zero `native_decide`, and zero non-standard axioms). Machine-checked results include: singularity-free 2D-OU transition/integral limits at $\lambda=\gamma$, positive semi-definiteness of the 2D-OU process-noise covariance for all $\lambda \in \mathbb{R}$, non-Markovian ACF curvature distinguishing red noise from CSD, co-moving R-tipping equivalence, saddle-node barrier $\Delta V = \frac{4}{3}\alpha m^{3/2}$, exact Pontryagin ODE symmetry and $2/3$ fold-escape ratio (with $\Gamma(1/3)$ scaling prefactor verified modulo standard improper Beta/Gamma integral evaluation), $h_{\text{pre}}/h_{\text{post}}$ $C^0$ matching and Kramers asymptotics, 3-point Gauss–Legendre degree-5 exactness, BMA bounds and exact $e^{2.3} < 10$ threshold audit, Congo net $\text{CO}_2\text{e}$ stoichiometry, Meinshausen $\text{CO}_2$ $C^1$ smoothness at the $C_{\max}$ peak, $\text{CH}_4$ 50-year non-OH sink ceiling, 3-layer EBM Routh–Hurwitz stability and TOA energy budget, anelastic streamfunction boundary/tangency conservation, VMF spherical normalization, and Thomson well-mixed equilibrium. *Explicit epistemic scope:* Lean 4 verifies these exact real-valued mathematical statements; it does **not** prove floating-point implementation equivalence of Python/NumPy/Node.js code, empirical validity of NOAA/NASA telemetry, finite-sample SMC convergence, or physical truth of climate priors.
 
 ### 5.2 Head-to-Head Blind-Prior + Out-of-Model Benchmarks (189 Valid Trials Across 7 Scenarios)
 

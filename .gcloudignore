@@ -17,3 +17,4 @@ node_modules/
 *credentials*.json
 *secret*
 infra/triage/audit_log.jsonl
+formal_verification/
