@@ -90,6 +90,8 @@ PROTECTED_EXACT_NAMES = frozenset({
     "SECURITY.md",
     "CODE_OF_CONDUCT.md",
     "LICENSE",
+    "AGENTS.md",
+    "GEMINI.md",
 })
 
 _MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
