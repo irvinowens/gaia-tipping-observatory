@@ -208,7 +208,7 @@ def fetch_open_issues_from_github(repo: str = REPO) -> List[Dict[str, Any]]:
         "--limit",
         "30",
         "--json",
-        "number,id,title,body,author,authorAssociation,labels,createdAt,state,comments",
+        "number,id,title,body,author,labels,createdAt,state,comments",
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=30)
     data = json.loads(res.stdout or "[]")
