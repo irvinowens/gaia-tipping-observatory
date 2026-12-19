@@ -19,6 +19,7 @@ import {
   Wind,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { trackSiteEvent } from '../utils/telemetry';
 import {
   addDoc,
   collection,
@@ -179,6 +180,7 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
     setActiveTab('inspect');
     setDesktopDrawerOpen(true);
     setMobileDetent((d) => (d === 'collapsed' ? 'half' : d));
+    trackSiteEvent('element_inspect', id);
   };
 
   const handleLaunchAlertSimulation = (alert: AlertItem) => {
@@ -192,6 +194,7 @@ export const GlobeObservatoryView: React.FC<GlobeObservatoryViewProps> = ({
     setActiveTab('inspect');
     setDesktopDrawerOpen(true);
     setMobileDetent('half');
+    trackSiteEvent('simulation_run', alert.element_id, alert.primary_gas || 'alert_launch');
   };
 
   const handleSaveCurrentScenario = async () => {

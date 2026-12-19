@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { GlobalState, HabitabilityIndex, QuarterlyDispatch } from '../types';
 import { SiteRoute } from '../components/SiteNav';
+import { trackSiteEvent } from '../utils/telemetry';
 
 interface HomeDispatchViewProps {
   globalState: GlobalState;
@@ -196,7 +197,10 @@ export const HomeDispatchView: React.FC<HomeDispatchViewProps> = ({
                     role="tab"
                     aria-selected={selectedRegime === key}
                     className={`regime-pill-btn ${selectedRegime === key ? 'active' : ''}`}
-                    onClick={() => setSelectedRegime(key)}
+                    onClick={() => {
+                      setSelectedRegime(key);
+                      trackSiteEvent('regime_switch', key);
+                    }}
                   >
                     {REGIME_LABELS[key]}
                   </button>

@@ -14,6 +14,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { BenchmarkData, GlobalState, HabitabilityIndex } from '../types';
+import { trackSiteEvent } from '../utils/telemetry';
 
 interface McpPortalViewProps {
   globalState: GlobalState;
@@ -246,6 +247,7 @@ print(resp.json()["result"]["content"][0]["text"])`,
   };
 
   const handleCopy = async () => {
+    trackSiteEvent('mcp_portal_action', `copy_${clientTab}`);
     try {
       await navigator.clipboard.writeText(snippetByTab[clientTab]);
       setCopied(true);
@@ -256,6 +258,7 @@ print(resp.json()["result"]["content"][0]["text"])`,
   };
 
   const handleRunTool = async (name: string, args: Record<string, unknown>) => {
+    trackSiteEvent('mcp_portal_action', 'run_tool', name);
     setRunningTool(name);
     setActiveToolName(name);
     try {
@@ -291,6 +294,7 @@ print(resp.json()["result"]["content"][0]["text"])`,
   };
 
   const handleReadResource = async (uri: string) => {
+    trackSiteEvent('mcp_portal_action', 'read_resource', uri);
     setRunningTool(uri);
     setActiveToolName(`resources/read → ${uri}`);
     try {

@@ -22,6 +22,11 @@ import {
   validateSimulationParams,
   validateWebhookUrl,
 } from './security.js';
+import {
+  TelemetryCollector,
+  readAdminTelemetrySummary,
+  validateSiteEventPayload,
+} from './telemetry.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const firebaseConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8'));
@@ -31,6 +36,14 @@ if (!getApps().length) {
 }
 const adminAuth = getAuth();
 const db = getFirestore(firebaseConfig.firestoreDatabaseId);
+const telemetry = new TelemetryCollector(db, { flushIntervalMs: 10_000, maxPendingOps: 30 });
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'irvinowens@gmail.com').toLowerCase();
+
+function isSyntheticProbe(req) {
+  if (String(req.headers['x-gaia-probe'] || '').trim() === '1') return true;
+  const ua = String(req.headers['user-agent'] || '').toLowerCase();
+  return ua.includes('gaia-ops-probe') || ua.includes('googlehc') || ua.includes('googlestackdrivermonitoring');
+}
 
 // Load audited v2.0 / BSHP v1.1 seed data computed by Python engine
 const seedDir = path.join(__dirname, 'seed-data');
@@ -340,7 +353,58 @@ const authWriteLimiter = rateLimit({
   message: { error: 'Subscription write rate limit exceeded.' },
 });
 
+const telemetryLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Telemetry rate limit exceeded.' },
+});
+
 app.use('/api', generalApiLimiter);
+
+// Lightweight server-side REST telemetry (skips synthetic probes & admin/telemetry endpoints)
+app.use('/api', (req, res, next) => {
+  if (isSyntheticProbe(req) || req.path.startsWith('/telemetry') || req.path.startsWith('/admin')) {
+    return next();
+  }
+  const t0 = Date.now();
+  res.on('finish', () => {
+    const key = req.path.replace(/^\/+/, '').replace(/\//g, '_') || 'root';
+    telemetry.recordRestCall(key, Date.now() - t0, res.statusCode < 500);
+  });
+  return next();
+});
+
+// Privacy-first first-party resonance telemetry (zero PII, zero IP storage, strict allowlists)
+app.options('/api/telemetry/event', restrictedCors);
+app.post('/api/telemetry/event', restrictedCors, telemetryLimiter, (req, res) => {
+  if (isSyntheticProbe(req)) return res.status(204).end();
+  const checked = validateSiteEventPayload(req.body, VALID_ELEMENT_IDS);
+  if (!checked.ok) {
+    return res.status(400).json({ error: checked.error });
+  }
+  telemetry.recordSiteEvent(checked, req);
+  return res.status(204).end();
+});
+
+// Owner-only live telemetry endpoint (requires verified Firebase ID token matching ADMIN_EMAIL)
+app.options('/api/admin/telemetry', restrictedCors);
+app.get(
+  '/api/admin/telemetry',
+  restrictedCors,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const email = String(req.user?.email || '').toLowerCase();
+    if (!req.user?.email_verified || email !== ADMIN_EMAIL) {
+      return res.status(403).json({ error: 'Maintainer privileges required.' });
+    }
+    await telemetry.flush();
+    const days = Number(req.query.days || 14);
+    const summary = await readAdminTelemetrySummary(db, days);
+    return res.json(summary);
+  })
+);
 
 // --- Public Scientific, Habitability, Editorial & Telemetry Endpoints ---
 app.get(
@@ -613,6 +677,16 @@ const dataProvider = {
 const publicDir = path.join(__dirname, 'public');
 
 app.get('/.well-known/mcp.json', publicCors, (req, res) => {
+  if (!isSyntheticProbe(req)) {
+    telemetry.recordMcpCall({
+      method: 'discovery_get',
+      userAgent: req.headers['user-agent'] || '',
+      originHeader: req.headers.origin || '',
+      durationMs: 1,
+      ok: true,
+      isDiscovery: true,
+    });
+  }
   res.json(buildDiscoveryManifest(getCanonicalBaseUrl(req)));
 });
 
@@ -622,8 +696,38 @@ app.get('/mcp', publicCors, (req, res) => {
   if (wantsHtml && fs.existsSync(path.join(publicDir, 'index.html'))) {
     return res.sendFile(path.join(publicDir, 'index.html'));
   }
+  if (!isSyntheticProbe(req)) {
+    telemetry.recordMcpCall({
+      method: 'discovery_get',
+      userAgent: req.headers['user-agent'] || '',
+      originHeader: req.headers.origin || '',
+      durationMs: 1,
+      ok: true,
+      isDiscovery: true,
+    });
+  }
   return res.json(buildDiscoveryManifest(getCanonicalBaseUrl(req)));
 });
+
+function recordMcpRpcItem(item, reply, req, durationMs) {
+  if (isSyntheticProbe(req)) return;
+  const method = item && typeof item === 'object' ? String(item.method || 'unknown') : 'unknown';
+  const toolName = method === 'tools/call' ? String(item?.params?.name || '') : '';
+  const resourceUri = method === 'resources/read' ? String(item?.params?.uri || '') : '';
+  const clientName = method === 'initialize' ? String(item?.params?.clientInfo?.name || '') : '';
+  const ok = !(reply && typeof reply === 'object' && reply.error);
+  telemetry.recordMcpCall({
+    method,
+    toolName,
+    resourceUri,
+    clientName,
+    userAgent: req.headers['user-agent'] || '',
+    originHeader: req.headers.origin || '',
+    durationMs,
+    ok,
+    isDiscovery: false,
+  });
+}
 
 app.options('/mcp', publicCors);
 app.post(
@@ -646,6 +750,7 @@ app.post(
       const responses = [];
       let simCount = 0;
       for (const item of body) {
+        const t0 = Date.now();
         const isSim =
           item &&
           typeof item === 'object' &&
@@ -654,24 +759,29 @@ app.post(
         if (isSim) {
           simCount += 1;
           if (simCount > MAX_SIMULATIONS_PER_BATCH) {
-            responses.push({
+            const rateErr = {
               jsonrpc: '2.0',
               id: typeof item.id === 'string' || typeof item.id === 'number' ? item.id : null,
               error: {
                 code: -32029,
                 message: `At most ${MAX_SIMULATIONS_PER_BATCH} simulation call is permitted per MCP batch.`,
               },
-            });
+            };
+            recordMcpRpcItem(item, rateErr, req, Date.now() - t0);
+            responses.push(rateErr);
             continue;
           }
         }
         const reply = await handleMcpRpc(item, dataProvider);
+        recordMcpRpcItem(item, reply, req, Date.now() - t0);
         if (reply !== null) responses.push(reply);
       }
       return res.json(responses);
     }
 
+    const t0 = Date.now();
     const reply = await handleMcpRpc(body, dataProvider);
+    recordMcpRpcItem(body, reply, req, Date.now() - t0);
     if (reply === null) return res.status(202).end();
     return res.json(reply);
   })
@@ -702,8 +812,21 @@ app.use((err, _req, res, _next) => {
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 
+let serverInstance = null;
 ensureFirestoreSeeded().finally(() => {
-  app.listen(PORT, HOST, () => {
+  serverInstance = app.listen(PORT, HOST, () => {
     console.log(`GAIA Tipping Observatory v2.0 + MCP Server listening on port ${PORT}`);
   });
 });
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    telemetry
+      .flush()
+      .catch(() => {})
+      .finally(() => {
+        if (serverInstance) serverInstance.close(() => process.exit(0));
+        else process.exit(0);
+      });
+  });
+}

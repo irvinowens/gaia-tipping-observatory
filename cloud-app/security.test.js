@@ -7,6 +7,12 @@ import {
   validateWebhookUrl,
 } from './security.js';
 import { handleMcpRpc } from './mcp.js';
+import {
+  classifyDevice,
+  classifyMcpClient,
+  classifyReferrerDomain,
+  validateSiteEventPayload,
+} from './telemetry.js';
 
 test('isPublicIp blocks loopback, RFC1918, metadata, CGNAT, and private IPv6', () => {
   const blocked = [
@@ -99,4 +105,27 @@ test('handleMcpRpc sanitizes internal errors and prompt focus strings', async ()
     brokenProvider
   );
   assert.ok(!promptReply.result.messages[0].content.text.includes('<script>'));
+});
+
+test('privacy-first telemetry enforces strict allowlists and strips PII from referrers & UAs', () => {
+  const validEls = new Set(['amazon_southern_eastern_arc', 'east_siberian_yedoma']);
+  assert.equal(validateSiteEventPayload({ event: 'page_view', target: 'globe' }, validEls).ok, true);
+  assert.equal(validateSiteEventPayload({ event: 'page_view', target: '../../admin' }, validEls).ok, false);
+  assert.equal(validateSiteEventPayload({ event: 'element_inspect', target: 'amazon_southern_eastern_arc' }, validEls).ok, true);
+  assert.equal(validateSiteEventPayload({ event: 'element_inspect', target: 'bogus_id' }, validEls).ok, false);
+  assert.equal(validateSiteEventPayload({ event: 'paper_action', target: 'lean_proofs', detail: 'paper2' }, validEls).ok, true);
+  assert.equal(validateSiteEventPayload({ event: 'arbitrary_xss', target: '<script>' }, validEls).ok, false);
+
+  assert.equal(classifyReferrerDomain('https://github.com/irvinowens/gaia-tipping-observatory?token=secret'), 'github.com');
+  assert.equal(classifyReferrerDomain('https://www.gaiatippingobservatory.com/papers'), 'internal');
+  assert.equal(classifyReferrerDomain(''), 'direct');
+
+  assert.equal(classifyDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148'), 'mobile');
+  assert.equal(classifyDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'desktop');
+
+  assert.equal(classifyMcpClient('claude-desktop', 'node-fetch', ''), 'claude');
+  assert.equal(classifyMcpClient('', 'ChatGPT-User/1.0', ''), 'openai');
+  assert.equal(classifyMcpClient('cursor-vscode', '', ''), 'cursor');
+  assert.equal(classifyMcpClient('', 'python-httpx/0.27', ''), 'python_sdk');
+  assert.equal(classifyMcpClient('', 'Mozilla/5.0', 'https://gaiatippingobservatory.com'), 'web_portal');
 });

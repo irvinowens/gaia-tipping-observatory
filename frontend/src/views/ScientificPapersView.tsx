@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 import { BookOpen, ExternalLink, Printer } from 'lucide-react';
 import { PaperDocument } from '../types';
+import { trackSiteEvent } from '../utils/telemetry';
 
 interface ScientificPapersViewProps {
   papers: PaperDocument[];
@@ -204,6 +205,12 @@ export const ScientificPapersView: React.FC<ScientificPapersViewProps> = ({ pape
   const [activeId, setActiveId] = useState<string>(papers[0]?.id || 'paper1');
   const activePaper = papers.find((p) => p.id === activeId) || papers[0];
 
+  useEffect(() => {
+    if (activePaper?.id) {
+      trackSiteEvent('paper_view', activePaper.id);
+    }
+  }, [activePaper?.id]);
+
   const renderedHtml = useMemo(
     () => (activePaper ? renderMarkdownWithKatex(activePaper.markdown) : ''),
     [activePaper]
@@ -253,12 +260,20 @@ export const ScientificPapersView: React.FC<ScientificPapersViewProps> = ({ pape
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: 'inherit', textDecoration: 'underline' }}
+              onClick={() => trackSiteEvent('paper_action', 'lean_proofs', activePaper?.id || 'paper1')}
             >
               <code>formal_verification/GaiaFormal/</code>
             </a>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn-secondary-ed" style={{ padding: '8px 14px', fontSize: 13 }} onClick={() => window.print()}>
+            <button
+              className="btn-secondary-ed"
+              style={{ padding: '8px 14px', fontSize: 13 }}
+              onClick={() => {
+                trackSiteEvent('paper_action', 'print_pdf', activePaper?.id || 'paper1');
+                window.print();
+              }}
+            >
               <Printer size={14} />
               <span>Print / Save PDF</span>
             </button>
@@ -268,6 +283,7 @@ export const ScientificPapersView: React.FC<ScientificPapersViewProps> = ({ pape
               rel="noopener noreferrer"
               className="btn-primary-ed"
               style={{ padding: '8px 15px', fontSize: 13, textDecoration: 'none' }}
+              onClick={() => trackSiteEvent('paper_action', 'github_critique', activePaper?.id || 'paper1')}
             >
               <span>Submit Peer Critique on GitHub</span>
               <ExternalLink size={13} />

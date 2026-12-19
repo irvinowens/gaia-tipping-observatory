@@ -14,6 +14,7 @@ import {
   EMBEDDED_PAPERS,
 } from './data/embeddedData';
 import { auth, signInWithGooglePopup, signOutUser } from './firebase';
+import { trackSiteEvent } from './utils/telemetry';
 import {
   BenchmarkData,
   GlobalState,
@@ -60,7 +61,7 @@ export const App: React.FC = () => {
   const [authFallbackUrl, setAuthFallbackUrl] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  // Toggle Editorial Daylight vs Orbital Night body lock cleanly
+  // Toggle Editorial Daylight vs Orbital Night body lock cleanly & record anonymous route view
   useEffect(() => {
     if (route === 'globe') {
       document.body.classList.add('mode-orbital');
@@ -68,6 +69,7 @@ export const App: React.FC = () => {
       document.body.classList.remove('mode-orbital');
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
+    trackSiteEvent('page_view', route, undefined, typeof document !== 'undefined' ? document.referrer : '');
   }, [route]);
 
   // Browser back/forward navigation support

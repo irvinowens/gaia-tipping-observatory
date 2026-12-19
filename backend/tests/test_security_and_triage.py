@@ -299,9 +299,32 @@ def test_protected_path_guard_covers_python_and_lock_manifests():
         "pyproject.toml",
         "infra/a100-batch/cloudbuild.yaml",
         "frontend/yarn.lock",
+        "AGENTS.md",
+        "GEMINI.md",
         "backend/engine/hsmc.py",
     ])
     assert "pyproject.toml" in violations
     assert "infra/a100-batch/cloudbuild.yaml" in violations
     assert "frontend/yarn.lock" in violations
+    assert "AGENTS.md" in violations
+    assert "GEMINI.md" in violations
     assert "backend/engine/hsmc.py" not in violations
+
+
+def test_ops_telemetry_log_partition_and_dashboard_renderer():
+    from infra.monitoring.collect_ops_telemetry import classify_http_log
+    from infra.monitoring.render_ops_dashboard import render_dashboard_html
+
+    assert classify_http_log("GET", "/", "", 200, "Mozilla/5.0") == ("human", True)
+    assert classify_http_log("GET", "/assets/index.js", "", 200, "Mozilla/5.0") == ("human", False)
+    assert classify_http_log("GET", "/wp-login.php", "", 404, "Mozilla/5.0") == ("probe", False)
+    assert classify_http_log("GET", "/settings", "", 200, "Mozilla/5.0") == ("probe", False)
+    assert classify_http_log("POST", "/mcp", "", 200, "Claude-Desktop/1.0") == ("ai_mcp", False)
+    assert classify_http_log("GET", "/.well-known/mcp.json", "", 200, "curl/8.0") == ("ai_mcp", False)
+    assert classify_http_log("GET", "/api/health", "", 200, "GAIA-Ops-Probe/1.0") == ("synthetic", False)
+    assert classify_http_log("GET", "/robots.txt", "", 200, "Googlebot/2.1") == ("crawler", False)
+
+    html = render_dashboard_html({"test_xss": "</script><img src=x onerror=alert(1)>"})
+    assert "</script><img" not in html
+    assert "<\\/script>" in html
+

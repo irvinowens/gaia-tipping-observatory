@@ -10,8 +10,10 @@ cloud-app/node_modules/
 *.env
 .env.*
 
-# Private moderation audit logs & secrets (never commit)
+# Private moderation audit logs, live ops telemetry & secrets (never commit)
 infra/triage/audit_log.jsonl
+data_cache/ops_telemetry.json
+data_cache/gaia_ops_dashboard.html
 *.pem
 *.key
 *credentials*.json
