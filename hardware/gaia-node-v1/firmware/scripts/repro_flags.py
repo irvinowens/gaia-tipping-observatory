@@ -1,9 +1,15 @@
 # =============================================================================
-# GAIA Open GHG Ground Node v1 — Deterministic Compiler, Macro & Archive Hook
+# GAIA Open GHG Ground Node v1 — Deterministic Compiler, Provenance & Archive Hook
 # License: MIT
-# Ensures bit-for-bit reproducible ESP32 ELF/.bin artifacts across build hosts.
+# Guarantees:
+#   - Bit-for-bit reproducible builds (-f*-prefix-map, ARFLAGS=rcsD)
+#   - Safe-by-default provenance tagging: local / dirty builds automatically
+#     receive GAIA_FW_CHANNEL="custom", GAIA_FW_DIRTY=1, and default grouptag
+#     "gaia-ghg-v1-sandbox", AND redact GAIA_PUBLIC_GIT_SHA="custom" so public
+#     GitHub fork commit SHAs cannot deanonymize home coordinates!
 # =============================================================================
 import os
+import subprocess
 from SCons.Script import Import
 
 Import("env")
@@ -15,6 +21,38 @@ fw_version = os.environ.get("GAIA_FW_VERSION") or "1.0.0-dev"
 git_sha = os.environ.get("GAIA_GIT_SHA") or "local"
 if not os.environ.get("SOURCE_DATE_EPOCH"):
     os.environ["SOURCE_DATE_EPOCH"] = "0"
+
+
+def detect_dirty_tree(proj_dir: str) -> int:
+    if os.environ.get("GAIA_FW_DIRTY") == "1":
+        return 1
+    try:
+        res = subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            cwd=proj_dir,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if res.returncode == 0 and res.stdout.strip() == "true":
+            st = subprocess.run(
+                ["git", "status", "--porcelain", "--", "."],
+                cwd=proj_dir,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            return 1 if (st.returncode != 0 or bool(st.stdout.strip())) else 0
+    except Exception:
+        pass
+    return 0 if os.environ.get("GAIA_FW_DIRTY", "1") == "0" else 1
+
+
+fw_dirty = detect_dirty_tree(project_dir)
+req_channel = os.environ.get("GAIA_FW_CHANNEL", "custom")
+fw_channel = "official" if (req_channel == "official" and fw_dirty == 0) else "custom"
+public_git_sha = git_sha if fw_channel == "official" else "custom"
+default_grouptag = "gaia-ghg-v1" if fw_channel == "official" else "gaia-ghg-v1-sandbox"
 
 repro_flags = [
     f"-ffile-prefix-map={project_dir}=/src",
@@ -30,6 +68,10 @@ env.Append(
     CPPDEFINES=[
         ("GAIA_FW_VERSION", f'\\"{fw_version}\\"'),
         ("GAIA_GIT_SHA", f'\\"{git_sha}\\"'),
+        ("GAIA_PUBLIC_GIT_SHA", f'\\"{public_git_sha}\\"'),
+        ("GAIA_FW_CHANNEL", f'\\"{fw_channel}\\"'),
+        ("GAIA_FW_DIRTY", fw_dirty),
+        ("GAIA_DEFAULT_GROUPTAG", f'\\"{default_grouptag}\\"'),
     ]
 )
-env.Replace(ARFLAGS=["rcsD"])  # Deterministic static archive timestamps/UID/GID
+env.Replace(ARFLAGS=["rcsD"])

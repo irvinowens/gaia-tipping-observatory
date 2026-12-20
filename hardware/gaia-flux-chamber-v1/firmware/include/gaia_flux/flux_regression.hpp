@@ -57,18 +57,22 @@ constexpr uint16_t FLUX_QA_HMR_NONLINEAR     = 1U << 6;
 constexpr uint16_t FLUX_QA_COLLAR_SPINUP     = 1U << 7;
 constexpr uint16_t FLUX_QA_FAN_ACOUSTIC_FB   = 1U << 8;
 constexpr uint16_t FLUX_QA_SPIKE_TRIMMED     = 1U << 9;
+constexpr uint16_t FLUX_QA_CUSTOM_FIRMWARE   = 1U << 13;  // Local/custom or dirty-tree build (sandbox quarantine!)
 
 struct FluxSample {
-    double t_s;
-    double co2_dry_ppm;
-    double ch4_dry_ppm;
-    double tgs_rs_ohm;
-    double temp_c;
-    double rh_pct;
-    double x_h2o;
-    double press_pa;
-    bool ch4_valid;
-    bool lid_closed;
+    double t_s = 0.0;
+    double co2_wet_ppm = 0.0;  // Level-0 raw SCD41 CO2 before dry-air WPL conversion!
+    double co2_dry_ppm = 0.0;
+    double ch4_dry_ppm = 0.0;
+    double tgs_v0_v = 0.0;     // Level-0 raw ADS1115 AIN0 divider voltage [V]
+    double tgs_v1_v = 0.0;     // Level-0 raw ADS1115 AIN1 ratiometric Vc/2 [V]
+    double tgs_rs_ohm = 0.0;
+    double temp_c = 0.0;
+    double rh_pct = 0.0;
+    double x_h2o = 0.0;
+    double press_pa = 0.0;
+    bool ch4_valid = false;
+    bool lid_closed = false;
 };
 
 struct OlsResult {

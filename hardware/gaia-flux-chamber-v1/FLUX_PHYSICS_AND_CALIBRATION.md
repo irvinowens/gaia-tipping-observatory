@@ -73,17 +73,32 @@ Evaluated strictly in order after a **90-second SCD41 diffusive deadband** (and 
 
 ---
 
-## 6. COSORE / BAWLD-CH4 Open CSV Schema
+## 6. Level-0 Raw & COSORE / BAWLD-CH4 Provenance CSV Schema
 
 Every closure cycle writes two linked files to MicroSD:
-1. **Raw 5-second closure file (`/flux/YYYYMMDD/c_<seq>.csv`):**
-   `t_s,co2_dry_ppm,temp_c,rh_pct,press_pa,x_h2o,tgs_rs_ohm,ch4_dry_ppm,ch4_valid,lid_closed`
+1. **Level-0 Raw 5-second closure file (`/flux/YYYYMMDD/c_<seq>.csv`):**
+   `t_s,co2_wet_ppm,co2_dry_ppm,temp_c,rh_pct,press_pa,x_h2o,tgs_v0_v,tgs_v1_v,tgs_rs_ohm,ch4_dry_ppm,ch4_valid,lid_closed`  
+   *(Retaining un-transformed `co2_wet_ppm`, `tgs_v0_v`, and `tgs_v1_v` guarantees that any researcher or GAIA ingestion server can independently recompute dry-air WPL conversion, verify `Vc = 2*V1 ∈ [4.80, 5.20] V`, and re-run Lean-verified OLS/HMR/ebullition solvers without trusting device math.)*
 2. **COSORE / BAWLD-CH4 Summary file (`/flux/cosore_summary.csv`):**
-   `site_id,node_id,lat_pub,lon_pub,chamber_mode,collar_area_m2,headspace_vol_l,cycle_id,ts_start_utc,closure_dur_s,deadband_s,n_samples,t_mean_c,t_delta_c,rh_mean_pct,p_mean_pa,fco2_lin_umol_m2_s,fco2_hmr_umol_m2_s,fco2_mgc_m2_d,fco2_r2,fco2_rmse_ppm,fch4_total_mgc_m2_d,fch4_diff_mgc_m2_d,fch4_ebull_mgc_m2_d,ch4_regime,co2_grade,ch4_grade,qa_flags,firmware_ver`
+   `site_id,node_id,lat_pub,lon_pub,chamber_mode,collar_area_m2,headspace_vol_l,cycle_id,ts_start_utc,closure_dur_s,deadband_s,n_samples,t_mean_c,t_delta_c,rh_mean_pct,p_mean_pa,fco2_lin_umol_m2_s,fco2_hmr_umol_m2_s,fco2_mgc_m2_d,fco2_r2,fco2_rmse_ppm,fch4_total_mgc_m2_d,fch4_diff_mgc_m2_d,fch4_ebull_mgc_m2_d,ch4_regime,co2_grade,ch4_grade,qa_flags,fw_channel,firmware_ver,fw_git_sha,fw_dirty,fw_app_sha256`
 
 ---
 
-## 7. Scientific References
+## 7. Network Data Provenance, Custom Builds & 3-Tier Quarantine Policy
+
+Tinkerers, university labs, and Global South engineers are **100% free to inspect, fork, compile from source, and adapt firmware** (zero DRM, zero flash lockouts). To prevent accidental mathematical bugs in custom forks—or malicious spoofing—from contaminating shared climate datasets, GAIA enforces **four layered controls**:
+
+1. **Safe-by-Default Build Provenance (`repro_flags.py`):** Local or dirty source trees automatically compile with `GAIA_FW_CHANNEL="custom"`, `GAIA_FW_DIRTY=1`, `FLUX_QA_CUSTOM_FIRMWARE = 1 << 13` (`0x2000`), and default `grouptag=gaia-flux-v1-sandbox`. Only clean, tagged CI builds (or bit-for-bit identical local `verify_binary.sh --rebuild` runs) emit `fw_channel="official"` and SLSA-attested `esp_app_get_description()->app_elf_sha256`.
+2. **Fork-SHA Privacy Redaction:** Whenever `fw_channel != "official"` or `fw_dirty != 0`, uploaded CSVs and telemetry **automatically redact `fw_git_sha` to `"custom"`** (preserving the real commit SHA only over local USB Serial `STATUS`) so searching a public GitHub fork commit can never deanonymize an operator's home privacy cell.
+3. **Level-0 Raw Archival & Server-Side Canonical Re-Computation:** Summary-only pre-computed fluxes are **never** admitted above Tier 0—not even from official binaries. Any ingestion pipeline promoting data to Tier 1/2 independently recomputes fluxes and QA grades from the Level-0 raw 5-second measurands (`co2_wet_ppm`, `tgs_v0_v`, `tgs_v1_v`, `T`, `RH`, `P`, `lid_closed`) using the Lean-verified canonical solver; any `> 1%` flux or QA-grade mismatch triggers **`CLIENT_MATH_MISMATCH`** and auto-demotes to Tier 0 Sandbox. *(Note: self-reported metadata prevents accidental fork bugs, whereas server-side raw re-computation + spatial quarantine mitigate both bugs and adversarial spoofing.)*
+4. **Strict 3-Tier Governance (Hard Air-Gap from `GAIA-HSMC`):**
+   - **Tier 0 (`SANDBOX / CUSTOM`, `gaia-flux-v1-sandbox`):** All custom/dirty builds and summary-only posts. Full tinkerer dashboard + automated Math-Parity Diff Report; 100% quarantined from public maps, COSORE/BAWLD-CH4 exports, and `GAIA-HSMC`.
+   - **Tier 1 (`COMMUNITY_RAW_VERIFIED`, `gaia-flux-v1`):** Official SLSA build + Level-0 raw 5 s series + clean server re-computation + 7-day burn-in + `N ≥ 3` multi-operator spatial corroboration. Exploratory community layer only; **strictly quarantined from `GAIA-HSMC v2.0` tipping alerts**.
+   - **Tier 2 (`REFERENCE_CALIBRATED`):** Tier 1 **+** published physical co-location certificate (LI-COR / Picarro / GC Bland–Altman bias & empirical MDF). Eligible for peer-reviewed COSORE/BAWLD-CH4 synthesis and regional ecosystem model validation. *(Custom drivers or improved algorithms graduate into Tier 1 by submitting a PR that passes `test_flux_chamber.cpp`, Lean 4 verification, and maintainer review.)*
+
+---
+
+## 8. Scientific References
 
 1. **Bastviken, D., Sundgren, I., Natchimuthu, S., Reyier, H., & Gålfalk, M. (2015).** Technical Note: Cost-efficient approaches to measure carbon dioxide ($\text{CO}_2$) fluxes and concentrations in terrestrial and aquatic environments using mini loggers. *Biogeosciences*, 12, 3849–3859. `doi:10.5194/bg-12-3849-2015`
 2. **Bastviken, D., Nygren, J., Schenk, J., Parellada Massana, R., & Duc, N. T. (2020).** Technical Note: Facilitating the use of low-cost methane ($\text{CH}_4$) sensors in flux chambers — calibration, data processing, and an open-source make-it-yourself logger. *Biogeosciences*, 17, 3659–3667. `doi:10.5194/bg-17-3659-2020`

@@ -50,6 +50,18 @@
 #ifndef GAIA_GIT_SHA
 #define GAIA_GIT_SHA "dev"
 #endif
+#ifndef GAIA_PUBLIC_GIT_SHA
+#define GAIA_PUBLIC_GIT_SHA "custom"
+#endif
+#ifndef GAIA_FW_CHANNEL
+#define GAIA_FW_CHANNEL "custom"
+#endif
+#ifndef GAIA_FW_DIRTY
+#define GAIA_FW_DIRTY 1
+#endif
+#ifndef GAIA_DEFAULT_GROUPTAG
+#define GAIA_DEFAULT_GROUPTAG "gaia-ghg-v1-sandbox"
+#endif
 
 namespace {
 
@@ -1030,6 +1042,9 @@ void loop() {
             rec.rh_pct = static_cast<float>(rh_pct);
             rec.press_hpa = static_cast<float>(p_for_calc);
             rec.ch4_proxy = ch4_proxy;
+            if (GAIA_FW_DIRTY != 0 || std::strcmp(GAIA_FW_CHANNEL, "official") != 0) {
+                qa |= gaia::QA_CUSTOM_FIRMWARE;
+            }
             rec.qa_flags = qa;
             lfs_append_record(rec);
 

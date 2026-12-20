@@ -99,11 +99,15 @@ if [[ "$DO_REBUILD" -eq 1 ]]; then
     --build-arg "GAIA_FW_VERSION=$FW_VER" \
     --build-arg "GAIA_GIT_SHA=$GIT_SHA" \
     --build-arg "SOURCE_DATE_EPOCH=$EPOCH" \
+    --build-arg "GAIA_FW_CHANNEL=official" \
+    --build-arg "GAIA_FW_DIRTY=0" \
     -t gaia-node-repro-verify "$SCRIPT_DIR"
   docker run --rm \
     -e "GAIA_FW_VERSION=$FW_VER" \
     -e "GAIA_GIT_SHA=$GIT_SHA" \
     -e "SOURCE_DATE_EPOCH=$EPOCH" \
+    -e "GAIA_FW_CHANNEL=official" \
+    -e "GAIA_FW_DIRTY=0" \
     -v "$OUT_DIR:/out" \
     --entrypoint /bin/bash \
     gaia-node-repro-verify \

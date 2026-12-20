@@ -508,13 +508,13 @@
 
   $("btnLoadSample").onclick = () => {
     loadCsvText([
-      "site_id,node_id,lat_pub,lon_pub,chamber_mode,collar_area_m2,headspace_vol_l,cycle_id,ts_start_utc,closure_dur_s,deadband_s,n_samples,t_mean_c,t_delta_c,rh_mean_pct,p_mean_pa,fco2_lin_umol_m2_s,fco2_hmr_umol_m2_s,fco2_mgc_m2_d,fco2_r2,fco2_rmse_ppm,fch4_total_mgc_m2_d,fch4_diff_mgc_m2_d,fch4_ebull_mgc_m2_d,ch4_regime,co2_grade,ch4_grade,qa_flags,firmware_ver",
-      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,1,2026-12-20T08:00:00Z,480.0,90.0,78,16.4,0.4,81.0,101420.0,2.14,2.21,2220.8,0.992,2.1,64.2,64.2,0.0,diffusive,GRADE_A,GRADE_A,0x0000,1.0.0",
-      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,2,2026-12-20T08:30:00Z,480.0,90.0,78,17.1,0.5,82.0,101410.0,2.42,2.49,2511.4,0.989,2.4,71.5,71.5,0.0,diffusive,GRADE_A,GRADE_A,0x0000,1.0.0",
-      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,3,2026-12-20T09:00:00Z,480.0,90.0,78,18.2,0.7,83.5,101400.0,2.88,2.96,2988.7,0.994,1.9,284.6,78.4,206.2,mixed,GRADE_A,EBULLITION_EVENT,0x0040,1.0.0",
-      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,4,2026-12-20T09:30:00Z,480.0,90.0,78,19.0,0.6,80.0,101395.0,3.15,3.30,3268.9,0.991,2.3,82.1,82.1,0.0,diffusive,GRADE_A,GRADE_A,0x0000,1.0.0",
-      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,5,2026-12-20T10:00:00Z,480.0,90.0,78,19.8,0.8,78.5,101390.0,3.41,3.62,3538.7,0.987,2.8,365.0,88.0,277.0,ebullitive,GRADE_A,EBULLITION_EVENT,0x0040,1.0.0",
-      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,6,2026-12-20T10:30:00Z,480.0,90.0,78,20.1,0.5,77.0,101385.0,2.95,3.04,3061.4,0.993,2.0,74.8,74.8,0.0,diffusive,GRADE_A,GRADE_A,0x0000,1.0.0"
+      "site_id,node_id,lat_pub,lon_pub,chamber_mode,collar_area_m2,headspace_vol_l,cycle_id,ts_start_utc,closure_dur_s,deadband_s,n_samples,t_mean_c,t_delta_c,rh_mean_pct,p_mean_pa,fco2_lin_umol_m2_s,fco2_hmr_umol_m2_s,fco2_mgc_m2_d,fco2_r2,fco2_rmse_ppm,fch4_total_mgc_m2_d,fch4_diff_mgc_m2_d,fch4_ebull_mgc_m2_d,ch4_regime,co2_grade,ch4_grade,qa_flags,fw_channel,firmware_ver,fw_git_sha,fw_dirty,fw_app_sha256",
+      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,1,2026-12-20T08:00:00Z,480.0,90.0,78,16.4,0.4,81.0,101420.0,2.14,2.21,2220.8,0.992,2.1,64.2,64.2,0.0,diffusive,GRADE_A,GRADE_A,0x0000,official,1.0.0,65fe3d7,0,a1b2c3d4e5f60718",
+      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,2,2026-12-20T08:30:00Z,480.0,90.0,78,17.1,0.5,82.0,101410.0,2.42,2.49,2511.4,0.989,2.4,71.5,71.5,0.0,diffusive,GRADE_A,GRADE_A,0x0000,official,1.0.0,65fe3d7,0,a1b2c3d4e5f60718",
+      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,3,2026-12-20T09:00:00Z,480.0,90.0,78,18.2,0.7,83.5,101400.0,2.88,2.96,2988.7,0.994,1.9,284.6,78.4,206.2,mixed,GRADE_A,EBULLITION_EVENT,0x0040,official,1.0.0,65fe3d7,0,a1b2c3d4e5f60718",
+      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,4,2026-12-20T09:30:00Z,480.0,90.0,78,19.0,0.6,80.0,101395.0,3.15,3.30,3268.9,0.991,2.3,82.1,82.1,0.0,diffusive,GRADE_A,GRADE_A,0x0000,official,1.0.0,65fe3d7,0,a1b2c3d4e5f60718",
+      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,5,2026-12-20T10:00:00Z,480.0,90.0,78,19.8,0.8,78.5,101390.0,3.41,3.62,3538.7,0.987,2.8,365.0,88.0,277.0,ebullitive,GRADE_A,EBULLITION_EVENT,0x0040,official,1.0.0,65fe3d7,0,a1b2c3d4e5f60718",
+      "coyote_marsh,GAIA-FC01,37.55,-122.09,floating_water,0.03142,6.280,6,2026-12-20T10:30:00Z,480.0,90.0,78,20.1,0.5,77.0,101385.0,2.95,3.04,3061.4,0.993,2.0,74.8,74.8,0.0,diffusive,GRADE_A,GRADE_A,0x0000,official,1.0.0,65fe3d7,0,a1b2c3d4e5f60718"
     ].join("\n"));
   };
 

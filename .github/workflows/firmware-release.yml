@@ -77,7 +77,11 @@ jobs:
         run: |
           set -euo pipefail
           FW_VER="${GITHUB_REF_NAME#sensor-v}"
-          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then FW_VER="1.0.0-ci"; fi
+          FW_CHAN="official"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            FW_VER="1.0.0-ci"
+            FW_CHAN="custom"
+          fi
           GIT_SHA="$(git rev-parse --short=12 HEAD)"
           EPOCH="$(git log -1 --pretty=%ct)"
 
@@ -87,6 +91,8 @@ jobs:
             --build-arg "GAIA_FW_VERSION=$FW_VER" \
             --build-arg "GAIA_GIT_SHA=$GIT_SHA" \
             --build-arg "SOURCE_DATE_EPOCH=$EPOCH" \
+            --build-arg "GAIA_FW_CHANNEL=$FW_CHAN" \
+            --build-arg "GAIA_FW_DIRTY=0" \
             -t gaia-node-repro hardware/gaia-node-v1/firmware
 
           BOARDS=(
@@ -100,6 +106,7 @@ jobs:
           # Build A (all 5 boards)
           docker run --rm \
             -e "GAIA_FW_VERSION=$FW_VER" -e "GAIA_GIT_SHA=$GIT_SHA" -e "SOURCE_DATE_EPOCH=$EPOCH" \
+            -e "GAIA_FW_CHANNEL=$FW_CHAN" -e "GAIA_FW_DIRTY=0" \
             -v /tmp/build-a:/out --entrypoint /bin/bash gaia-node-repro \
             -c "pio run && cp dist/gaia-node-*-factory.bin /out/"
 
@@ -107,6 +114,7 @@ jobs:
           sleep 2
           docker run --rm \
             -e "GAIA_FW_VERSION=$FW_VER" -e "GAIA_GIT_SHA=$GIT_SHA" -e "SOURCE_DATE_EPOCH=$EPOCH" \
+            -e "GAIA_FW_CHANNEL=$FW_CHAN" -e "GAIA_FW_DIRTY=0" \
             -v /tmp/build-b:/out --entrypoint /bin/bash gaia-node-repro \
             -c "pio run -e adafruit_qtpy_esp32s3_nopsram && cp dist/gaia-node-adafruit_qtpy_esp32s3_nopsram-factory.bin /out/"
 
@@ -129,6 +137,7 @@ jobs:
           {
             "name": "GAIA Open GHG Ground Node v1 (${env_name})",
             "version": "${FW_VER}",
+            "channel": "${FW_CHAN}",
             "git_sha": "${GIT_SHA}",
             "source_date_epoch": ${EPOCH},
             "sha256": "${sha}",
@@ -152,7 +161,11 @@ jobs:
         run: |
           set -euo pipefail
           FW_VER="${GITHUB_REF_NAME#sensor-v}"
-          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then FW_VER="1.0.0-ci"; fi
+          FW_CHAN="official"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            FW_VER="1.0.0-ci"
+            FW_CHAN="custom"
+          fi
           GIT_SHA="$(git rev-parse --short=12 HEAD)"
           EPOCH="$(git log -1 --pretty=%ct)"
 
@@ -162,6 +175,8 @@ jobs:
             --build-arg "GAIA_FW_VERSION=$FW_VER" \
             --build-arg "GAIA_GIT_SHA=$GIT_SHA" \
             --build-arg "SOURCE_DATE_EPOCH=$EPOCH" \
+            --build-arg "GAIA_FW_CHANNEL=$FW_CHAN" \
+            --build-arg "GAIA_FW_DIRTY=0" \
             -t gaia-flux-chamber-repro hardware/gaia-flux-chamber-v1/firmware
 
           FLUX_BOARDS=(
@@ -173,6 +188,7 @@ jobs:
           # Build A (all 3 flux chamber ESP32-S3 targets)
           docker run --rm \
             -e "GAIA_FW_VERSION=$FW_VER" -e "GAIA_GIT_SHA=$GIT_SHA" -e "SOURCE_DATE_EPOCH=$EPOCH" \
+            -e "GAIA_FW_CHANNEL=$FW_CHAN" -e "GAIA_FW_DIRTY=0" \
             -v /tmp/flux-build-a:/out --entrypoint /bin/bash gaia-flux-chamber-repro \
             -c "pio run && cp dist/gaia-flux-chamber-*-factory.bin /out/"
 
@@ -180,6 +196,7 @@ jobs:
           sleep 2
           docker run --rm \
             -e "GAIA_FW_VERSION=$FW_VER" -e "GAIA_GIT_SHA=$GIT_SHA" -e "SOURCE_DATE_EPOCH=$EPOCH" \
+            -e "GAIA_FW_CHANNEL=$FW_CHAN" -e "GAIA_FW_DIRTY=0" \
             -v /tmp/flux-build-b:/out --entrypoint /bin/bash gaia-flux-chamber-repro \
             -c "pio run -e adafruit_qtpy_esp32s3_nopsram && cp dist/gaia-flux-chamber-adafruit_qtpy_esp32s3_nopsram-factory.bin /out/"
 

@@ -37,6 +37,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <Wire.h>
+#include <esp_app_desc.h>
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
 #include <time.h>
@@ -61,6 +62,18 @@
 #endif
 #ifndef GAIA_GIT_SHA
 #define GAIA_GIT_SHA "dev"
+#endif
+#ifndef GAIA_PUBLIC_GIT_SHA
+#define GAIA_PUBLIC_GIT_SHA "custom"
+#endif
+#ifndef GAIA_FW_CHANNEL
+#define GAIA_FW_CHANNEL "custom"
+#endif
+#ifndef GAIA_FW_DIRTY
+#define GAIA_FW_DIRTY 1
+#endif
+#ifndef GAIA_DEFAULT_GROUPTAG
+#define GAIA_DEFAULT_GROUPTAG "gaia-flux-v1-sandbox"
 #endif
 
 namespace {
@@ -544,8 +557,11 @@ void ads1115_detect() {
     g_ads1115_counterfeit = gaia_flux::detect_counterfeit_ads1015(probe, 16);
 }
 
-bool ads1115_read_tgs_sample(double temp_c, double x_h2o, gaia_flux::TgsSample& out) {
+bool ads1115_read_tgs_sample(
+    double temp_c, double x_h2o, gaia_flux::TgsSample& out, double& out_v0, double& out_v1) {
     out = gaia_flux::TgsSample{0.0, 0.0, false, false};
+    out_v0 = 0.0;
+    out_v1 = 0.0;
     if (!g_has_ads1115 || g_ads1115_counterfeit) return false;
     int16_t r1 = 0, r0 = 0;
     if (!ads1115_read_single(1, 0x0200U, r1)) return false;
@@ -556,6 +572,8 @@ bool ads1115_read_tgs_sample(double temp_c, double x_h2o, gaia_flux::TgsSample& 
         if (!ads1115_read_single(0, 0x0200U, r0)) return false;
         v0 = static_cast<double>(r0) * 0.000125;
     }
+    out_v0 = v0;
+    out_v1 = v1;
     gaia_flux::TgsCalibration cal{};
     out = gaia_flux::invert_tgs2611_chamber(v0, v1, temp_c, x_h2o, cal);
     return out.valid && !out.heater_fault;
@@ -616,17 +634,40 @@ void load_config() {
     g_pcfg.quiet_interleave_mode = g_prefs.getBool("quiet_mode", false);
 }
 
+void get_app_elf_sha256_hex16(char out[17]) {
+    const esp_app_desc_t* desc = esp_app_get_description();
+    if (desc == nullptr) {
+        std::strncpy(out, "0000000000000000", 17U);
+        return;
+    }
+    static constexpr char kHex[] = "0123456789abcdef";
+    for (int i = 0; i < 8; ++i) {
+        out[2 * i]     = kHex[(desc->app_elf_sha256[i] >> 4) & 0x0FU];
+        out[2 * i + 1] = kHex[desc->app_elf_sha256[i] & 0x0FU];
+    }
+    out[16] = '\0';
+}
+
 // ---- MicroSD + 256 KB Rotating LittleFS + Optional Strict TLS 1.3 Sync ----
 void persist_closure_files(const gaia_flux::ChamberConfig& ccfg, const gaia_flux::FluxClosureSummary& sum) {
     char iso[32];
     format_iso8601_utc(g_closure_start_epoch, iso, sizeof(iso));
-    char line[448];
+    char app_sha16[17];
+    get_app_elf_sha256_hex16(app_sha16);
+    gaia_flux::FirmwareProvenance prov{};
+    prov.fw_channel    = GAIA_FW_CHANNEL;
+    prov.fw_ver        = GAIA_FW_VERSION;
+    prov.fw_git_sha    = GAIA_PUBLIC_GIT_SHA;  // Redacted to "custom" on any custom/dirty build!
+    prov.fw_dirty      = static_cast<uint8_t>(GAIA_FW_DIRTY);
+    prov.fw_app_sha256 = app_sha16;
+
+    char line[512];
     const std::size_t line_len = gaia_flux::format_cosore_summary_row(
         line, sizeof(line),
         g_pcfg.site_id, g_pcfg.chamber_id,
         g_pcfg.lat_pub, g_pcfg.lon_pub,
         g_pcfg.mode_str, ccfg,
-        g_pcfg.closure_seq, iso, sum, GAIA_FW_VERSION);
+        g_pcfg.closure_seq, iso, sum, prov);
     if (line_len == 0U) return;
 
     Serial.print("[GAIA-FLUX] SUMMARY: ");
@@ -759,9 +800,12 @@ void handle_serial_cli() {
             if (std::strcmp(buf, "STATUS") == 0) {
                 char iso[32];
                 format_iso8601_utc(get_utc_epoch(), iso, sizeof(iso));
+                char app_sha16[17];
+                get_app_elf_sha256_hex16(app_sha16);
                 Serial.printf(
-                    "GAIA-FLUX v%s (%s) site=%s ch=%s utc=%s scd41=%d sht45=%d baro=%d ds3231=%d ads1115=%d sd=%d reed=%d state=%u seq=%lu quiet=%d\n",
-                    GAIA_FW_VERSION, GAIA_GIT_SHA, g_pcfg.site_id, g_pcfg.chamber_id, iso,
+                    "GAIA-FLUX v%s (%s) channel=%s dirty=%d app_sha=%s tag=%s site=%s ch=%s utc=%s scd41=%d sht45=%d baro=%d ds3231=%d ads1115=%d sd=%d reed=%d state=%u seq=%lu quiet=%d\n",
+                    GAIA_FW_VERSION, GAIA_GIT_SHA, GAIA_FW_CHANNEL, GAIA_FW_DIRTY, app_sha16, GAIA_DEFAULT_GROUPTAG,
+                    g_pcfg.site_id, g_pcfg.chamber_id, iso,
                     g_scd41_verified ? 1 : 0, g_sht45_verified ? 1 : 0, static_cast<int>(g_baro_type),
                     g_has_ds3231 ? 1 : 0, (g_has_ads1115 && !g_ads1115_counterfeit) ? 1 : 0,
                     g_sd_ok ? 1 : 0, gaia_flux::hal::is_lid_sealed(g_board) ? 1 : 0,
@@ -930,6 +974,7 @@ void collect_one_closure_sample() {
     const double xv = gaia_flux::water_vapor_mole_fraction(temp_c, rh_pct, press_pa);
     gaia_flux::FluxSample s{};
     s.t_s = static_cast<double>(uptime_us() - g_closure_start_us) / 1000000.0;
+    s.co2_wet_ppm = co2_wet;
     s.co2_dry_ppm = gaia_flux::dry_air_mole_fraction(co2_wet, xv);
     s.temp_c = temp_c;
     s.rh_pct = rh_pct;
@@ -938,10 +983,16 @@ void collect_one_closure_sample() {
     s.lid_closed = gaia_flux::hal::is_lid_sealed(g_board);
 
     gaia_flux::TgsSample tgs{};
-    if (ads1115_read_tgs_sample(temp_c, xv, tgs)) {
+    double tgs_v0 = 0.0, tgs_v1 = 0.0;
+    if (ads1115_read_tgs_sample(temp_c, xv, tgs, tgs_v0, tgs_v1)) {
+        s.tgs_v0_v = tgs_v0;
+        s.tgs_v1_v = tgs_v1;
         s.tgs_rs_ohm = tgs.rs_ohm;
         s.ch4_dry_ppm = tgs.ch4_dry_ppm;
         s.ch4_valid = true;
+    } else {
+        s.tgs_v0_v = tgs_v0;
+        s.tgs_v1_v = tgs_v1;
     }
     g_closure_buf[g_closure_count++] = s;
 }
@@ -1065,6 +1116,9 @@ void loop() {
         gaia_flux::FluxClosureSummary summary =
             gaia_flux::analyze_flux_closure(g_closure_buf.data(), g_closure_count, ccfg);
         if (g_pcfg.quiet_interleave_mode) summary.qa_flags |= gaia_flux::FLUX_QA_FAN_ACOUSTIC_FB;
+        if (GAIA_FW_DIRTY != 0 || std::strcmp(GAIA_FW_CHANNEL, "official") != 0) {
+            summary.qa_flags |= gaia_flux::FLUX_QA_CUSTOM_FIRMWARE;
+        }
         persist_closure_files(ccfg, summary);
     }
 

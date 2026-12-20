@@ -27,6 +27,7 @@ constexpr uint16_t QA_TIME_SYNCED            = 1U << 9;   // Valid SNTP UTC time
 constexpr uint16_t QA_HIGH_ALT_EXTRAPOLATED  = 1U << 10;  // P < 700 hPa residual ideal-gas scaling applied
 constexpr uint16_t QA_INDOOR_SUSPECT         = 1U << 11;  // Multi-signal indoor placement signature detected
 constexpr uint16_t QA_SENSOR_UNVERIFIED      = 1U << 12;  // Failed Sensirion variant/serial/self-test check
+constexpr uint16_t QA_CUSTOM_FIRMWARE        = 1U << 13;  // Local/custom or dirty-tree build (sandbox quarantine!)
 
 struct BurstFilterResult {
     double median_ppm;

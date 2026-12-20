@@ -225,12 +225,25 @@ static void test_ebullition_partition_and_near_zero_and_confound() {
         assert((r.qa_flags & FLUX_QA_COLLAR_SPINUP) != 0U);
     }
 
-    // 8) COSORE CSV + raw CSV formatter & CSV/formula injection sanitization check
+    // 8) COSORE CSV + Level-0 raw CSV + provenance & fork-SHA privacy redaction tests
     char csv[512];
+    FirmwareProvenance off_prov{"official", "1.0.0", "65fe3d7", 0U, "a1b2c3d4e5f60718"};
     const std::size_t n_csv = format_cosore_summary_row(
         csv, sizeof(csv), "ALAMEDA_MARSH_01", "GAIA-Flux-01", 37.76, -122.24, "floating_water",
-        cfg, 42U, "2026-12-20T03:00:00Z", wres, "1.0.0");
+        cfg, 42U, "2026-12-20T03:00:00Z", wres, off_prov);
     assert(n_csv > 80U && std::strstr(csv, "EBULLITION_EVENT") != nullptr);
+    assert(std::strstr(csv, ",official,1.0.0,65fe3d7,0,a1b2c3d4e5f60718") != nullptr);
+
+    // Custom / dirty fork MUST redact public GitHub commit SHA -> "custom" AND force FLUX_QA_CUSTOM_FIRMWARE!
+    char dirty_csv[512];
+    FirmwareProvenance dirty_prov{"official", "1.0.0", "deadbeef1234", 1U, "1122334455667788"};
+    const std::size_t n_dirty = format_cosore_summary_row(
+        dirty_csv, sizeof(dirty_csv), "ALAMEDA_MARSH_01", "GAIA-Flux-01", 37.76, -122.24, "soil",
+        cfg, 44U, "2026-12-20T03:30:00Z", wres, dirty_prov);
+    assert(n_dirty > 80U);
+    assert(std::strstr(dirty_csv, "deadbeef1234") == nullptr);  // Fork SHA redacted!
+    assert(std::strstr(dirty_csv, ",custom,1.0.0,custom,1,1122334455667788") != nullptr);
+    assert(std::strstr(dirty_csv, "0x20") != nullptr);  // FLUX_QA_CUSTOM_FIRMWARE (1 << 13 = 0x2000) forced!
 
     // Malicious spreadsheet formula & delimiter injection MUST be replaced by safe fallback tokens!
     char safe_csv[512];
@@ -241,8 +254,15 @@ static void test_ebullition_partition_and_near_zero_and_confound() {
     assert(std::strstr(safe_csv, "=CMD") == nullptr);
     assert(std::strstr(safe_csv, "GAIA_SITE,GAIA_FC") != nullptr);
 
-    char raw_csv[192];
-    assert(format_raw_sample_csv(raw_csv, sizeof(raw_csv), wet[20]) > 20U);
+    // Level-0 raw CSV must emit un-transformed co2_wet_ppm, tgs_v0_v, and tgs_v1_v!
+    FluxSample raw_s = wet[20];
+    raw_s.co2_wet_ppm = 450.25;
+    raw_s.tgs_v0_v = 0.62500;
+    raw_s.tgs_v1_v = 2.50000;
+    char raw_csv[256];
+    assert(format_raw_sample_csv(raw_csv, sizeof(raw_csv), raw_s) > 40U);
+    assert(std::strstr(raw_csv, "450.25") != nullptr);
+    assert(std::strstr(raw_csv, "0.62500,2.50000") != nullptr);
 }
 
 static void test_fsm_failsafes_and_fan_acoustic_fallback() {
