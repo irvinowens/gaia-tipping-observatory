@@ -106,6 +106,34 @@ class FieldSyncAndUploadTest {
     }
 
     @Test
+    fun scenario5b_MidSummaryPageDropResumesAndFetchesAll12Closures() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val store = InMemoryFluxMuleStore()
+        val (adv, mockTransport) = MockChamberScenarios.createDemoMarshChamber()
+        // Allow Manifest + Page 0 (2 reads), then drop on Page 1!
+        mockTransport.dropAfterReadCount = 2
+        val mgr = BleConnectionManager(BleQuirkStrategy(), dispatcher) { mockTransport }
+        val coord = FieldSyncCoordinator(store, mgr)
+        val stationId = adv.deviceName!!
+
+        coord.onAdvertisementObserved(adv)
+        val partial = coord.pullHistoryReadOnly(stationId, includeLevel0Raw = true)
+        assertTrue("Expected PartialResumable, got $partial", partial is ChamberSyncStatus.PartialResumable)
+        val pr = partial as ChamberSyncStatus.PartialResumable
+        assertEquals(6, pr.saved)
+        assertEquals(6, pr.remaining)
+        assertEquals(6, store.getClosuresForStation(stationId).size)
+
+        // Restore link and resume: must NOT stop after Page 0 — must fetch Page 1 for all 12!
+        mockTransport.dropAfterReadCount = Int.MAX_VALUE
+        val resumed = coord.pullHistoryReadOnly(stationId, includeLevel0Raw = true)
+        assertTrue("Expected SyncComplete, got $resumed", resumed is ChamberSyncStatus.SyncComplete)
+        assertEquals(12, (resumed as ChamberSyncStatus.SyncComplete).savedCount)
+        assertEquals(12, store.getClosuresForStation(stationId).size)
+        assertEquals(4, store.getRawChunks(stationId, 42L).size)
+    }
+
+    @Test
     fun scenario6And7_BtOffMidTransferCancelsCleanlyAndCorruptFloodRejected() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val store = InMemoryFluxMuleStore()

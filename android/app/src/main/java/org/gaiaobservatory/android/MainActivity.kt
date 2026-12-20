@@ -12,13 +12,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -35,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
 import org.gaiaobservatory.android.ble.mock.MockChamberScenarios
@@ -146,20 +148,39 @@ private fun GaiaMainShell(app: GaiaApp, activity: MainActivity) {
                     NavigationBarItem(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        icon = { Icon(Icons.Rounded.Explore, contentDescription = "Observatory") },
-                        label = { Text("Observatory") },
+                        icon = { Icon(Icons.Rounded.Explore, contentDescription = "Home") },
+                        label = {
+                            Text(
+                                "Home",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = itemColors
                     )
                     NavigationBarItem(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         icon = { Icon(Icons.Rounded.Public, contentDescription = "3D Globe") },
-                        label = { Text("3D Globe") },
+                        label = {
+                            Text(
+                                "3D Globe",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = itemColors
                     )
                     NavigationBarItem(
                         selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
+                        onClick = {
+                            hasPerms = BlePermissionManager.hasBlePermissions(activity)
+                            selectedTab = 2
+                        },
                         icon = {
                             BadgedBox(badge = {
                                 if (queuedCount > 0) {
@@ -171,14 +192,30 @@ private fun GaiaMainShell(app: GaiaApp, activity: MainActivity) {
                                 Icon(Icons.Rounded.Sensors, contentDescription = "Field Sync")
                             }
                         },
-                        label = { Text("Field Sync") },
+                        label = {
+                            Text(
+                                "Field Sync",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = itemColors
                     )
                     NavigationBarItem(
                         selected = selectedTab == 3,
                         onClick = { selectedTab = 3 },
-                        icon = { Icon(Icons.Rounded.MenuBook, contentDescription = "Papers & Docs") },
-                        label = { Text("Papers") },
+                        icon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = "Papers & Docs") },
+                        label = {
+                            Text(
+                                "Papers",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = itemColors
                     )
                 }
@@ -188,7 +225,10 @@ private fun GaiaMainShell(app: GaiaApp, activity: MainActivity) {
                 when (selectedTab) {
                     0 -> ObservatoryDispatchScreen(
                         queuedClosures = queuedCount,
-                        onJumpToFieldSync = { selectedTab = 2 },
+                        onJumpToFieldSync = {
+                            hasPerms = BlePermissionManager.hasBlePermissions(activity)
+                            selectedTab = 2
+                        },
                         onJumpToGlobe = { selectedTab = 1 }
                     )
                     1 -> OrbitalGlobeWebViewScreen()
@@ -221,7 +261,9 @@ private fun GaiaMainShell(app: GaiaApp, activity: MainActivity) {
                             }
                         },
                         onStartScan = {
-                            if (hasPerms) app.scannerController.startScanning()
+                            val grantedNow = BlePermissionManager.hasBlePermissions(activity)
+                            hasPerms = grantedNow
+                            if (grantedNow) app.scannerController.startScanning()
                             else permLauncher.launch(BlePermissionManager.requiredScanPermissions())
                         },
                         onPauseScan = { app.scannerController.stopScanning() },

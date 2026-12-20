@@ -94,6 +94,8 @@ class FieldSyncCoordinator(
                     val nextStatus = when {
                         existing?.syncStatus is ChamberSyncStatus.Pulling -> existing.syncStatus
                         existing?.syncStatus is ChamberSyncStatus.PartialResumable -> existing.syncStatus
+                        existing?.syncStatus is ChamberSyncStatus.RadioBusyGatt133 -> existing.syncStatus
+                        existing?.syncStatus is ChamberSyncStatus.SyncComplete && existing.latestSeq == frame.latestCycleSeq -> existing.syncStatus
                         missingHistory > 0 -> ChamberSyncStatus.HistoryWaiting(missingHistory)
                         else -> ChamberSyncStatus.BroadcastCaptured
                     }
@@ -167,11 +169,12 @@ class FieldSyncCoordinator(
         val chamber = _chambers.value[stationId]
             ?: return ChamberSyncStatus.PartialResumable(0, 0, "Chamber not in range")
 
-        val initialExpected = chamber.backlogCount.coerceAtLeast(1)
-        updateChamberStatus(stationId, ChamberSyncStatus.Pulling(0, initialExpected, "Connecting (read-only)…"))
+        fun savedTotal(): Int = store.getClosuresForStation(stationId).size
+        fun remainingFor(expected: Int): Int = (expected - savedTotal()).coerceAtLeast(1)
 
-        var savedThisSession = 0
-        var totalExpected = initialExpected
+        var totalExpected = chamber.backlogCount.coerceAtLeast(savedTotal()).coerceAtLeast(1)
+        updateChamberStatus(stationId, ChamberSyncStatus.Pulling(savedTotal(), totalExpected, "Connecting wirelessly…"))
+
         var totalBytesRead = 0
 
         val finalStatus = connectionManager.withExclusiveConnectionSlot(chamber.address) { queue ->
@@ -180,17 +183,17 @@ class FieldSyncCoordinator(
                 when (val cRes = runChild(ConnectTransaction())) {
                     is TransactionResult.Success -> Unit
                     is TransactionResult.Cancelled -> return@runCompositeSession ChamberSyncStatus.PartialResumable(
-                        savedThisSession, totalExpected, "Stopped (${cRes.reason.name.lowercase()})"
+                        savedTotal(), remainingFor(totalExpected), "Stopped (${cRes.reason.name.lowercase()})"
                     )
                     is TransactionResult.Failure -> {
                         return@runCompositeSession if (cRes.reason == BleFailureReason.GATT_133_RADIO_BUSY || cRes.gattStatus == 133) {
-                            ChamberSyncStatus.RadioBusyGatt133(savedThisSession, 3)
+                            ChamberSyncStatus.RadioBusyGatt133(savedTotal(), 3)
                         } else {
-                            ChamberSyncStatus.PartialResumable(savedThisSession, totalExpected, "Could not connect — walk closer")
+                            ChamberSyncStatus.PartialResumable(savedTotal(), remainingFor(totalExpected), "Could not connect — step closer and try again.")
                         }
                     }
                     is TransactionResult.Timeout -> return@runCompositeSession ChamberSyncStatus.PartialResumable(
-                        savedThisSession, totalExpected, "Connection timed out — walk closer"
+                        savedTotal(), remainingFor(totalExpected), "Connection timed out — step closer and try again."
                     )
                 }
 
@@ -201,45 +204,45 @@ class FieldSyncCoordinator(
                 val discRes = runChild(DiscoverServicesTransaction(GaiaBleSpec.SERVICE_UUID))
                 if (discRes !is TransactionResult.Success) {
                     return@runCompositeSession ChamberSyncStatus.PartialResumable(
-                        savedThisSession, totalExpected, "Chamber service unavailable — retry"
+                        savedTotal(), remainingFor(totalExpected), "Chamber did not respond — step closer and retry."
                     )
                 }
 
                 // Step 4: Read Manifest (...0002)
                 val manRes = runChild(ReadCharacteristicTransaction(GaiaBleSpec.SERVICE_UUID, GaiaBleSpec.CHAR_MANIFEST_UUID))
                 if (manRes !is TransactionResult.Success) {
-                    return@runCompositeSession mapReadFailure(manRes, savedThisSession, totalExpected)
+                    return@runCompositeSession mapReadFailure(manRes, savedTotal(), remainingFor(totalExpected))
                 }
                 val manBytes = manRes.value as ByteArray
                 totalBytesRead += manBytes.size
                 val manifest = when (val dec = GaiaAdvDecoder.decodeManifest(manBytes)) {
                     is DecodeResult.Ok -> dec.value
                     is DecodeResult.Err -> return@runCompositeSession ChamberSyncStatus.PartialResumable(
-                        savedThisSession, totalExpected, "Manifest integrity check failed"
+                        savedTotal(), remainingFor(totalExpected), "Reading check failed — step closer and retry."
                     )
                 }
 
                 val latest = manifest.latestFrame
-                if (store.saveClosure(StoredClosure(latest.stationId, latest.latestCycleSeq, latest, IngestTransport.BLE_GATT_SUMMARY, clock.currentTimeMillis()))) {
-                    savedThisSession++
-                }
+                store.saveClosure(
+                    StoredClosure(latest.stationId, latest.latestCycleSeq, latest, IngestTransport.BLE_GATT_SUMMARY, clock.currentTimeMillis())
+                )
                 updateChamberLatestFrame(stationId, latest)
 
                 val pageCount = manifest.summaryPageCount.coerceIn(0, GaiaBleSpec.CHAR_SUMMARY_PAGE_UUIDS.size)
                 val rawCount = if (includeLevel0Raw) manifest.rawChunkCount.coerceIn(0, GaiaBleSpec.CHAR_RAW_L0_CHUNK_UUIDS.size) else 0
-                totalExpected = latest.backlogCount.coerceAtLeast(savedThisSession)
+                totalExpected = latest.backlogCount.coerceAtLeast(savedTotal()).coerceAtLeast(1)
 
-                // Step 5: Read Summary Pages (newest first; stop early once caught up!)
+                // Step 5: Read Summary Pages (newest first; only break early if full backlog is already stored!)
                 for (p in 0 until pageCount) {
                     if (totalBytesRead >= GaiaBleSpec.MAX_GATT_PULL_BYTES) break
                     updateChamberStatus(
                         stationId,
-                        ChamberSyncStatus.Pulling(savedThisSession, totalExpected, "Pulling summary page ${p + 1}/$pageCount…")
+                        ChamberSyncStatus.Pulling(savedTotal(), totalExpected, "Syncing readings (${savedTotal()}/$totalExpected)…")
                     )
                     val pRes = runChild(ReadCharacteristicTransaction(GaiaBleSpec.SERVICE_UUID, GaiaBleSpec.CHAR_SUMMARY_PAGE_UUIDS[p]))
                     if (pRes !is TransactionResult.Success) {
                         refreshPendingCount()
-                        return@runCompositeSession mapReadFailure(pRes, savedThisSession, (totalExpected - savedThisSession).coerceAtLeast(1))
+                        return@runCompositeSession mapReadFailure(pRes, savedTotal(), remainingFor(totalExpected))
                     }
                     val pBytes = pRes.value as ByteArray
                     totalBytesRead += pBytes.size
@@ -251,17 +254,16 @@ class FieldSyncCoordinator(
                                     StoredClosure(f.stationId, f.latestCycleSeq, f, IngestTransport.BLE_GATT_SUMMARY, clock.currentTimeMillis())
                                 )
                                 if (inserted) {
-                                    savedThisSession++
                                     allKnown = false
                                 }
                             }
                             refreshPendingCount()
-                            if (allKnown) break
+                            if (allKnown && savedTotal() >= totalExpected) break
                         }
                         is DecodeResult.Err -> {
                             _rejectedFrameCount.update { it + 1 }
                             return@runCompositeSession ChamberSyncStatus.PartialResumable(
-                                savedThisSession, (totalExpected - savedThisSession).coerceAtLeast(1), "Corrupt page CRC — retry closer"
+                                savedTotal(), remainingFor(totalExpected), "Signal error — step closer and tap Resume."
                             )
                         }
                     }
@@ -275,12 +277,12 @@ class FieldSyncCoordinator(
                         if (totalBytesRead >= GaiaBleSpec.MAX_GATT_PULL_BYTES) break
                         updateChamberStatus(
                             stationId,
-                            ChamberSyncStatus.Pulling(c, rawCount, "Pulling raw 5 s log ${c + 1}/$rawCount…")
+                            ChamberSyncStatus.Pulling(c, rawCount, "Saving detailed log ${c + 1}/$rawCount…")
                         )
                         val cRes = runChild(ReadCharacteristicTransaction(GaiaBleSpec.SERVICE_UUID, GaiaBleSpec.CHAR_RAW_L0_CHUNK_UUIDS[c]))
                         if (cRes !is TransactionResult.Success) {
                             val remainingChunks = (0 until rawCount).count { !store.getRawChunks(stationId, latest.latestCycleSeq).containsKey(it) }
-                            return@runCompositeSession mapReadFailure(cRes, rawCount - remainingChunks, remainingChunks)
+                            return@runCompositeSession mapReadFailure(cRes, savedTotal(), remainingChunks.coerceAtLeast(1))
                         }
                         val cBytes = cRes.value as ByteArray
                         totalBytesRead += cBytes.size
@@ -294,7 +296,7 @@ class FieldSyncCoordinator(
                                 _rejectedFrameCount.update { it + 1 }
                                 val remainingChunks = (0 until rawCount).count { !store.getRawChunks(stationId, latest.latestCycleSeq).containsKey(it) }
                                 return@runCompositeSession ChamberSyncStatus.PartialResumable(
-                                    rawCount - remainingChunks, remainingChunks, "Raw chunk CRC failed — walk closer to resume"
+                                    savedTotal(), remainingChunks.coerceAtLeast(1), "Detailed log error — step closer to resume."
                                 )
                             }
                         }
@@ -302,7 +304,7 @@ class FieldSyncCoordinator(
                 }
 
                 refreshPendingCount()
-                ChamberSyncStatus.SyncComplete(store.getClosuresForStation(stationId).size)
+                ChamberSyncStatus.SyncComplete(savedTotal())
             }
         }
 

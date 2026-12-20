@@ -73,13 +73,30 @@ fun GaiaEditorialFooter() {
         Spacer(Modifier.height(14.dp))
         Text(
             text = "Made and maintained with Antigravity",
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
             color = GaiaColors.EdInkSecondary
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = "© 2027 Irvin Owens Jr. · The views expressed on this application and site represent the views of Irvin Owens Jr. and in no way represent the views of his employer. Open-science research observatory & field tool; independently verify safety-critical or regulatory measurements.",
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, lineHeight = 16.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.5.sp),
+            color = GaiaColors.EdInkMuted
+        )
+    }
+}
+
+@Composable
+fun GaiaCompactFooter() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 20.dp)
+    ) {
+        HorizontalDivider(color = GaiaColors.EdBorder, thickness = 1.dp)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Made and maintained with Antigravity · © 2027 Irvin Owens Jr. (Personal views, not employer's)",
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
             color = GaiaColors.EdInkMuted
         )
     }
@@ -133,7 +150,7 @@ fun ObservatoryDispatchScreen(
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
-                            text = "90% CrI · 29.2–60.4%",
+                            text = "Likely range: 29–60%",
                             style = MaterialTheme.typography.labelMedium,
                             color = GaiaColors.EdEmerald,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -141,7 +158,7 @@ fun ObservatoryDispatchScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Posterior likelihood that biological and synthetic intelligence together maintain a human-habitable biosphere this century—a hopeful signal that decisive investment in clean energy, biome restoration, and science still tips the odds in our favor.",
+                        text = "Current estimate that humans and AI together keep Earth's biosphere thriving this century—a hopeful signal that clean energy, biome restoration, and science still tip the odds in our favor.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = GaiaColors.EdInkSecondary
                     )
@@ -169,7 +186,7 @@ fun ObservatoryDispatchScreen(
             }
         }
 
-        // Live NOAA / NASA Earth System Ribbon
+        // Live NOAA / NASA Earth System Ribbon (4 pure climate signals + Lean 4 verification pill)
         item {
             Surface(
                 color = GaiaColors.EdSurface,
@@ -179,7 +196,7 @@ fun ObservatoryDispatchScreen(
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "AUTHORITATIVE EARTH OBSERVATION SIGNALS",
+                        text = "GLOBAL CLIMATE SIGNALS (NOAA & NASA)",
                         style = MaterialTheme.typography.labelMedium,
                         color = GaiaColors.EdInkMuted
                     )
@@ -189,11 +206,22 @@ fun ObservatoryDispatchScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MetricMiniCell("N₂O (NOAA)", "338.1 ppb", Modifier.weight(1f))
-                        MetricMiniCell("Lean 4 Audit", "89 Theorems", Modifier.weight(1f))
+                        MetricMiniCell("Warming (NASA)", "+1.48 °C", Modifier.weight(1f))
+                    }
+                    Surface(
+                        color = GaiaColors.EdEmeraldSoft,
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            text = "✓ Math machine-checked · 89 Lean 4 proofs",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GaiaColors.EdEmerald,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
                     }
                     Text(
-                        text = "Global GAIA-HSMC tipping alerts remain air-gapped strictly to authoritative NOAA/NASA/WMO records. Field flux chambers contribute open COSORE/BAWLD-CH4 ecological data.",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                        text = "Global climate alerts rely strictly on official NOAA, NASA, and WMO records. Volunteer field chambers add open local wetland and soil gas measurements.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = GaiaColors.EdInkMuted
                     )
                 }
@@ -210,13 +238,13 @@ fun ObservatoryDispatchScreen(
             ) {
                 Column(Modifier.padding(18.dp)) {
                     Text(
-                        text = "Walk-By BLE 5.0 Flux Chamber Sync",
+                        text = "Walk-By Chamber Sync",
                         style = MaterialTheme.typography.titleMedium,
                         color = GaiaColors.EdInk
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Walk within 10 m of any GAIA Open Flux Chamber v1 to capture CO₂/CH₄ flux closures straight from BLE 5.0 Extended Advertising—zero pairing, strictly read-only, zero location tracking.",
+                        text = "Walk within 10 m (30 ft) of any GAIA Flux Chamber to save CO₂ and methane readings wirelessly—no Bluetooth pairing, read-only, and zero location tracking.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = GaiaColors.EdInkSecondary
                     )

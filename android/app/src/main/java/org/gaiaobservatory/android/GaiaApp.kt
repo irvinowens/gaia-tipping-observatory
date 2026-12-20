@@ -16,6 +16,7 @@ import org.gaiaobservatory.android.ble.transport.BleScannerController
 import org.gaiaobservatory.android.ble.transport.BleStrategyProvider
 import org.gaiaobservatory.android.ble.transport.BluetoothStateMonitor
 import org.gaiaobservatory.android.ble.transport.DeviceProfile
+import org.gaiaobservatory.android.ble.transport.PlatformBleFactory
 import org.gaiaobservatory.android.data.GaiaApiClient
 import org.gaiaobservatory.android.data.SqliteFluxMuleStore
 import java.util.concurrent.ConcurrentHashMap
@@ -64,14 +65,11 @@ class GaiaApp : Application() {
             strategy = strategy,
             dispatcher = singleThreadBleDispatcher
         ) { address ->
-            mockTransports[address] ?: run {
-                val adapter = requireNotNull(btAdapter) { "BluetoothAdapter unavailable" }
-                AndroidGattTransport(this, adapter, address)
-            }
+            mockTransports[address] ?: PlatformBleFactory.createPeripheralTransport(this, btAdapter, address)
         }
 
         scannerController = BleScannerController(
-            driver = AndroidBleScannerDriver(this),
+            driver = PlatformBleFactory.createScannerDriver(this),
             strategy = strategy
         )
 
