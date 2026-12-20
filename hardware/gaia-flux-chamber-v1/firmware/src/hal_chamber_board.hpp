@@ -147,7 +147,7 @@ inline void servo_safe_power_off(const ChamberBoardConfig& cfg) {
 inline void servo_move_pulse_us(const ChamberBoardConfig& cfg, uint16_t pulse_us) {
     pinMode(cfg.servo_pwr_pin, OUTPUT);
     digitalWrite(cfg.servo_pwr_pin, HIGH);
-    delay(15);  // Wait for 6 V rail & 2200 uF cap to settle
+    delay(50);  // Wait for Pololu #2808 or opto-relay + 6 V IP67 buck & 2200 uF cap to settle
     ledcAttach(cfg.servo_pwm_pin, 50U, 14U);  // 50 Hz, 14-bit (16384 ticks / 20000 us)
     const uint32_t duty = static_cast<uint32_t>((static_cast<uint64_t>(pulse_us) * 16384ULL) / 20000ULL);
     ledcWrite(cfg.servo_pwm_pin, duty);

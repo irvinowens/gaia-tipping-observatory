@@ -28,15 +28,16 @@
 - **Zero Silicone Contamination:** Uses soft closed-cell **EPDM** foam gasket + epoxy-potted reed magnet + PTFE/polyurethane Xu et al. (2006) pressure-equilibration vent (`4 mm ID × 150 mm` + wind baffle) so siloxane off-gassing never poisons the `TGS2611-E00`.
 - **Acoustic Fan Isolation for `SCD41`:** Ultra-quiet DC-throttled (`39–47 Ω`) or ultrasonic `25 kHz` PWM tangential mixing fan (`< 0.25 m/s`, never aimed at soil) PLUS an automated **Fan-ON vs. Fan-OFF acoustic noise self-test** with automatic **Quiet-Interleave Single-Shot fallback**.
 - **Publication-Grade Flux Physics & QA/QC:** Per-sample dry-air $x_{\text{CO}_2}(t)$ WPL conversion, 90 s SCD41 diffusive deadband, centered OLS + closed-form **Hutchinson–Mosier (HMR)** non-linear initial slope, **local-lag robust median + step-jump ebullition mass partitioning** ($F_{\text{total}} = F_{\text{diff}} + F_{\text{ebull}}$), Parkin et al. **`GRADE_A_NEAR_ZERO`** (preventing upward $R^2$ budget bias), BMP581 active `±3 Pa` vent-health monitor, and strict Priority-1 **`REJECTED_HUMIDITY_CONFOUND`** guard on `TGS2611-E00`.
+- **100% Solderless & Zero-CLI Ready:** Primary $\text{CO}_2$ build uses pre-soldered `ESP32-S3-DevKitC-1` + Screw-Terminal Shield, Wago `221` lever-nuts, STEMMA QT cables, and an opto-isolated high-side relay (`0.000 mA` idle), paired with an offline-first browser setup, SHA-256 verifier, 60-second self-test, and drag-and-drop MicroSD CSV flux viewer ([`web/index.html`](web/index.html)) — no soldering iron and no command line required!
 - **100% Offline Field Ready + COSORE Export:** Logs complete 5-second raw closure time series + **COSORE / BAWLD-CH4** compatible summary CSV to onboard **MicroSD** + rotating **LittleFS** backup stamped by a **`DS3231` ±2 ppm TCXO RTC** (`0x68`), with optional strict ISRG Root X1/X2 TLS 1.3 sync (`grouptag=gaia-flux-v1`) and zero silent remote OTA.
 
 ---
 
 ## Formal Mathematical Verification (`Lean 4 + Mathlib`)
 
-Every analytical physics, statistical, vent-sizing, and electrical equation in [`DESIGN_AND_BOM.md`](DESIGN_AND_BOM.md) and [`FLUX_PHYSICS_AND_CALIBRATION.md`](FLUX_PHYSICS_AND_CALIBRATION.md) is machine-checked in [`formal_verification/GaiaFormal/FluxChamber_Physics.lean`](../../formal_verification/GaiaFormal/FluxChamber_Physics.lean) with **zero `sorry`s, zero `admit`s, and zero non-standard axioms**.
+Every analytical physics, statistical, vent-sizing, solar/battery sizing, and electrical equation in [`DESIGN_AND_BOM.md`](DESIGN_AND_BOM.md) and [`FLUX_PHYSICS_AND_CALIBRATION.md`](FLUX_PHYSICS_AND_CALIBRATION.md) is machine-checked in [`formal_verification/GaiaFormal/FluxChamber_Physics.lean`](../../formal_verification/GaiaFormal/FluxChamber_Physics.lean) with **zero `sorry`s, zero `admit`s, and zero non-standard axioms**.
 
-*Epistemic Scope:* Lean 4 certifies exact real-valued mathematical identities and bounds (WPL cancellation, IUPAC unit multipliers, water-vapor dilution flux bias, OLS offset cancellation, Cauchy–Schwarz $R^2 \in [0, 1]$, HMR ODE/secant/3-point inversion, Hagen–Poiseuille/Fick vent bounds, TGS2611 log-derivative humidity decomposition, and $N=9$ I²C sink compliance). It does **not** certify IEEE-754 floating-point execution on ESP32 silicon, empirical collar lateral diffusion, real-world wind Venturi coefficients, or unit-specific MOX drift.
+*Epistemic Scope:* Lean 4 certifies exact real-valued mathematical identities and bounds (WPL cancellation, IUPAC unit multipliers, water-vapor dilution flux bias, OLS offset cancellation, Cauchy–Schwarz $R^2 \in [0, 1]$, HMR ODE/secant/3-point inversion, Hagen–Poiseuille/Fick vent bounds, TGS2611 log-derivative humidity decomposition, $N=9$ I²C sink compliance, and solar/battery/cold-$V_{\text{oc}}$ inequalities). It does **not** certify IEEE-754 floating-point execution on ESP32 silicon, empirical collar lateral diffusion, real-world wind Venturi coefficients, or unit-specific MOX drift.
 
 ---
 
@@ -45,10 +46,12 @@ Every analytical physics, statistical, vent-sizing, and electrical equation in [
 ```text
 hardware/gaia-flux-chamber-v1/
 ├── README.md                           # Overview & scientific rationale
-├── DESIGN_AND_BOM.md                   # Complete CO2-Only & CO2+CH4 BOM, dual-rail power, 3-weekend test plan
-├── FLUX_PHYSICS_AND_CALIBRATION.md     # Exact Bastviken/WPL/HMR/ebullition math, QA grades & COSORE CSV schema
+├── DESIGN_AND_BOM.md                   # 100% solderless BOM, Wago 221 wiring, Global South/NA-EU solar kits, proof gate
+├── FLUX_PHYSICS_AND_CALIBRATION.md     # Exact Bastviken/WPL/HMR/ebullition math, QA grades, COSORE CSV & references
+├── web/
+│   └── index.html                      # Zero-CDN offline SHA-256 verifier, 1-click Web Serial setup & MicroSD CSV viewer
 ├── enclosure/
-│   └── flux_chamber_lid.scad           # Parametric 200 mm hinged lid, servo/hinge mount, Xu vent baffle & EVA clips
+│   └── flux_chamber_lid.scad           # Parametric 200 mm clevis-hinged lid, coaxial servo mount, Xu vent baffle & EVA clips
 └── firmware/
     ├── platformio.ini                  # Pinned pioarduino ESP-IDF 5.3 (TLS 1.3), 0 third-party lib_deps, zero OTA
     ├── partitions_4mb_factory_lfs.csv  # Immutable 2 MB factory slot + 1.98 MB LittleFS

@@ -23,66 +23,73 @@
 
 ---
 
-## 2. Complete Bill of Materials (BOM)
+## 2. Complete Bill of Materials (BOM) — 100% Solderless Beginner Core
 
-### 2.1 Core Automated $\text{CO}_2$ Flux Chamber (**~\$148 Complete**)
+> **Zero-Soldering Promise:** The complete automated **$\text{CO}_2$ Flux Chamber** below requires **ZERO soldering** — every wire fastens with a small screwdriver, **Wago `221` lever-nuts**, or snap-in **STEMMA QT** cables. *(Note: standard Adafruit Feather/QT Py boards ship with un-soldered headers, so the primary zero-soldering MCU below is the factory pre-soldered **`ESP32-S3-DevKitC-1` + Screw-Terminal Shield**, available globally; Feather/QT Py remain supported for makers who solder or buy pre-soldered!)*
 
-| Slot | Role | Exact Part / SKU | Est. Price | Notes |
+### 2.1 Core Automated $\text{CO}_2$ Flux Chamber — 100% Solderless (**~\$148 Complete**)
+
+| Slot | Role | Exact Part / SKU (Zero Soldering!) | Est. Price | Notes |
 | :---: | :--- | :--- | :---: | :--- |
-| **1** | **MCU** | **Adafruit QT Py ESP32-S3** (`PID 5426` / `5700`) or **Feather ESP32-S3** (`PID 5477`) | **\$12.50** | Reuses `gaia-node-v1` MCU (`Wire1` STEMMA QT) |
-| **2** | **$\text{CO}_2$ Sensor** | **Adafruit SCD-41** STEMMA QT (`PID 5190`, I²C `0x62`) | **\$49.95** | Mount on soft **EPDM** vibration grommets (never silicone!); volatile `ASC=OFF` |
+| **1** | **MCU + Screw Shield** | **Pre-Soldered `ESP32-S3-DevKitC-1`** (\$8) snapped into **Screw-Terminal Breakout Shield** (\$6) *(Compact alt: Pre-Soldered `Seeed XIAO ESP32S3` + `XIAO Expansion Base` \$25 w/ built-in MicroSD+RTC; Maker alt: `QT Py`/`Feather ESP32-S3`)* | **\$14.00** | Screwdriver-only wiring (`GPIO4/5/6/7/10`, `8/9` I²C) — sold in nearly every country! |
+| **2** | **$\text{CO}_2$ Sensor** | **Adafruit SCD-41** STEMMA QT (`PID 5190`, I²C `0x62`) + **STEMMA QT-to-Female-Jumper (`PID 4397`)** | **\$51.45** | Mount on soft **EPDM** grommets (never silicone!); volatile `ASC=OFF` |
 | **3** | **Precision T/RH** | **Adafruit SHT45 PTFE** STEMMA QT (`PID 6174`, I²C `0x44`) | **\$13.50** | Factory hydrophobic IP67 PTFE filter (**essential** at 95%+ chamber RH!) |
 | **4** | **Barometer / Vent Monitor** | **Adafruit BMP581** (`PID 6411`, `0x47`) or **BMP390** (`PID 4816`, `0x77`) | **\$9.95** | Tracks live `P` (`±0.08 Pa` RMS) to verify Xu vent health & pressure-compensate SCD41 |
-| **5** | **Precision Offline RTC** | **Adafruit DS3231** STEMMA QT (`PID 5188`, `±2 ppm` TCXO, I²C `0x68`) + CR1220 cell | **\$13.95** | Exact UTC timestamps in remote marshes/permafrost with zero Wi-Fi! *(Swap `RV-3028-C7` `0x52` if using Sunrise `0x68`.)* |
-| **6** | **MicroSD Logger** | **Adafruit MicroSD BFF** (`PID 5683`, SPI) + 16–32 GB industrial `-40..+85°C` MicroSD | **\$10.95** | Stores full 5-second raw closure CSV + COSORE summary CSV |
-| **7** | **Waterproof Lid Servo** | **`DS3218MG`** 20 kg·cm IP66 metal-gear servo + aluminum horn | **\$12.00** | 4.8–6.8 V; operated strictly via high-side MOSFET switch (`0 mA` idle) |
-| **8** | **High-Side Servo Switch & Fan Driver** | **Pololu Mini MOSFET Slide/Load Switch `#2808`** (\$3.95) + `1 kΩ` PWM resistor + `2N7002`/`IRLML2502` fan FET + `39–47 Ω 0.5 W` resistor + `1N5819` + `100 nF` | **\$6.50** | **CRITICAL:** Never drive a bare P-FET directly from 3.3 V GPIO on a 6 V rail! Pololu `#2808` includes level-shifting. |
-| **9** | **Mixing Fan & Reed Switch** | `5 V` `30×30×7 mm` brushless fan (Sunon `MF30070V2`) + potted waterproof reed switch + N52 magnet | **\$7.50** | Fan runs whisper-quiet at `~3.0 V DC` via `39–47 Ω` (zero audible PWM whine into SCD41!) across tangential diffuser |
+| **5** | **Precision Offline RTC** | **Adafruit DS3231** STEMMA QT (`PID 5188`, `±2 ppm` TCXO, I²C `0x68`) + CR1220 cell | **\$13.95** | Exact UTC timestamps in remote marshes with zero Wi-Fi (auto-synced by [web/index.html](web/index.html)!) |
+| **6** | **MicroSD Logger** | **Pre-Soldered 3.3 V SPI MicroSD Module** (\$3) + 16–32 GB industrial `-40..+85°C` MicroSD (\$7) | **\$10.00** | Stores full 5-second raw closure CSV + COSORE/BAWLD-CH4 summary CSV |
+| **7** | **Waterproof Lid Servo** | **`DS3218MG`** 20 kg·cm IP66 metal-gear servo + aluminum horn | **\$12.00** | 4.8–6.8 V; switched on **high-side 12 V buck input** (`0.00 mA` idle!) |
+| **8** | **Zero-Solder Actuators & Lever-Nuts** | **1-Ch Opto-Isolated Screw-Terminal Relay Module** (`COM`/`NO`, `H/L` trigger, \$3) + **DFRobot Gravity `DFR0457`** (or generic low-side N-FET module, \$3 — **for 2-wire FAN ONLY, NEVER servo!**) + **Wago `221` lever-nut assortment** (\$4) + through-hole `1 kΩ` & `39–47 Ω 0.5 W` resistors (clamped inside Wago `221-412`!) | **\$10.50** | **CRITICAL:** NEVER low-side switch a servo with `DFR0457` (damages ESP32 GPIO!). The opto-relay air-gaps the `12 V` input of the `6 V` servo buck (`0.000 mA` idle, `100k+` cycles = ~3+ yr!). *(Advanced soldered alt: `Pololu #2808` high-side MOSFET.)* |
+| **9** | **Mixing Fan & Reed Switch** | `5 V` `30×30×7 mm` brushless fan (Sunon `MF30070V2`) + potted waterproof reed switch + N52 magnet | **\$7.50** | Runs whisper-quiet at `~3.0 V DC` via `39–47 Ω` resistor clamped in Wago `221` (zero PWM hum into SCD41!) |
 | **10** | **Chamber, Collar, Vent & Seal** | 8-inch (`200 mm`) white PVC pipe/bucket (`25 cm`), aluminized Mylar foil tape, `10×6 mm` **closed-cell EPDM** gasket, `150 mm × 4 mm ID` PTFE/PU vent tube, 3D-printed parts ([flux_chamber_lid.scad](enclosure/flux_chamber_lid.scad)), STEMMA QT cables | **\$11.50** | Zero silicone anywhere! Add \$6 EVA foam ring + 300 g SS ballast for floating wetland mode |
-| | **Core $\text{CO}_2$ Total** | **Complete Automated Soil/Wetland $\text{CO}_2$ Flux Chamber** | **~\$148.30** | *(Add ~\$12 split dual-buck 12V→5V/6V power board for off-grid battery/solar)* |
+| | **Core $\text{CO}_2$ Total** | **100% Solderless Automated Soil/Wetland $\text{CO}_2$ Flux Chamber** | **~\$154.35** | *(Add dual-rail power/solar tier below — zero soldering!)* |
 
-### 2.2 Optional $\text{CH}_4$ Wetland / Compost Module (**+\$37–\$41**)
-Identical to `gaia-node-v1` Tier 2 (reuses our Lean-4-proved **overvoltage-proof 2:1 ratiometric divider**):
-- **Adafruit ADS1115 STEMMA QT** (`PID 1085`, `0x48`, `VDD = 3.3 V`): **\$14.95**
-- **Figaro TGS2611-E00** *(MUST be `-E00` charcoal-filtered!)*: **\$18–\$22**
-- **4× `4.99 kΩ ± 0.1%` resistors + 2× `100 nF` caps + PTFE vent cover**: **\$4.50**
-- Mount in a baffled stainless-mesh pocket `≥ 80 mm` downstream of the `SHT45` near the dome apex (keeps sensor `+3–5 °C` above chamber air to prevent dew condensation on the charcoal filter).
-- **Full $\text{CO}_2$ + $\text{CH}_4$ Automated Flux Chamber Total:** **~\$185–\$190** *(vs. \$15,000–\$25,000 commercial)*.
+### 2.2 Optional $\text{CH}_4$ Wetland / Compost Module (**+\$37–\$41**) & Community-Hub Carrier PCB
+- **Parts:** **Adafruit ADS1115 STEMMA QT** (`PID 1085`, `0x48`, `VDD = 3.3 V`, \$14.95) + **Figaro TGS2611-E00** *(MUST be `-E00` charcoal-filtered!*, \$18–\$22) + 4× `4.99 kΩ ± 0.1%` resistors + 2× `100 nF` caps + `100 Ω` ferrite bead (\$4.50). Mount in a baffled stainless-mesh pocket `≥ 80 mm` downstream of `SHT45` near dome apex.
+- **Zero-Soldering Path for Hubs, NGOs & Schools ("GAIA Flux Carrier PCB"):** While the $\text{CO}_2$-only core is 100% solderless with off-the-shelf modules, regional hubs or universities deploying $\text{CH}_4$ units can order a single 2-layer open-source **GAIA Flux Carrier PCB** factory-assembled via JLCPCB/PCBWay PCBA (~\$6–\$9/board in packs of 5) containing the plug-in `TGS2611-E00` socket, 4× `0.1%` precision divider, `100 nF` + `100 Ω` ferrite EMI filter, high-side servo MOSFET + `1 kΩ`, low-side fan FET, `SMBJ18A`/`SMBJ6.5A` TVS, `1N5819` USB diode, and `5.08 mm` screw terminals — turning even the full $\text{CO}_2+\text{CH}_4$ build into a 15-minute screwdriver assembly!
 
 ---
 
-## 3. Electrical Architecture, I²C $N=9$ Pull-Up Budget & Brownout-Proof Power
+## 3. Electrical Architecture, Zero-Solder Wago Wiring & Regional Solar Kits
 
 ### 3.1 I²C Pull-Up Sink-Current Verification (With `DS3231` Added — Proved in Lean 4)
-Adding Adafruit `DS3231` (`PID 5188`, `1 × 10 kΩ`, no level shifter) brings total parallel `10 kΩ` resistors on the `3.3 V` `100 kHz` bus to **$N = 9$** (`QT Py 1 + SCD41 2 + SHT45 2 + BMP581/390 2 + ADS1115 1 + DS3231 1`):
+Adding Adafruit `DS3231` (`PID 5188`, `1 × 10 kΩ`) brings total parallel `10 kΩ` resistors on the `3.3 V` `100 kHz` bus to **$N = 9$**:
 $$R_{\text{pu,chamber}} = \frac{10\,000}{9} = 1111.\overline{1}\,\Omega \implies I_{\text{OL}} = \frac{3.3 - 0.4}{1111.\overline{1}} = \mathbf{2.61\text{ mA}} < 3.00\text{ mA}\quad(\textbf{PASS — 13\% margin})$$
 - **Never attach an unmodified SparkFun Qwiic `2.2 kΩ` board** (`I_OL` spikes to **`3.93 mA > 3.0 mA` — FAIL** unless rear pull-up jumper is cut).
-- **Best-Practice Dual-Bus Split (ESP32-S3):** Put stationary control-box boards (`DS3231` + `ADS1115`) on `Wire` and in-hood sensors (`SCD41` + `SHT45` + `BMP581`) on `Wire1` (`N = 7`, $I_{\text{OL}} = 2.03\,\mathrm{mA}$).
 
-### 3.2 Split Dual-Rail Power (Prevents Servo Brownout on ESP32 & TGS2611!)
-**NEVER share one 5 V regulator between a `2 A` servo and the `ESP32-S3`/`TGS2611`, and NEVER power from a standard 5 V USB power bank (auto-shutoff during 30-min `IDLE_OPEN` rest!).** Everything runs off a single `12 V` input (inline `3 A` fuse + `5.5×2.1 mm` barrel or `XT60` connector):
-- **Rail A (Clean `5.00 V ± 1%` Instrumentation Buck — ~\$6.95):** **Pololu `#2850`** (`D24V10F5`, `5 V 1 A`) or **Pololu `#2831`** (`5 V 2.5 A`) + `470 µF 10 V` electrolytic cap → powers `ESP32-S3`, MicroSD, I²C sensors, `TGS2611-E00` heater, and `30 mm` mixing fan.
-- **Rail B (Isolated `6.0 V 3 A` Actuator UBEC — ~\$9.50):** **Hobbywing `3A UBEC`** *(jumper set to `6.0 V`)* or **Pololu `#4092`** (`D36V28F6`, `6 V 3.2 A`) + `2200 µF 10 V` low-ESR cap + `SMBJ6.5A` TVS → feeds `Pololu #2808` MOSFET → `DS3218MG` servo.
-- **Bench / Yard Power Option (~\$12):** Any UL-listed **`12 V 3 A`** (or **Adafruit `PID 352` `12 V 5 A`**) wall brick plugs straight into the same `12 V` input.
-- **Mandatory Safe Power-Off & USB Bench Safety:** Firmware always drives `SERVO_PWM = LOW` (through `1 kΩ` resistor) **10 ms BEFORE** setting `SERVO_PWR = LOW` and enforces a hard `4.0 s` stall cutoff. When plugging a laptop into USB-C for `STATUS`/`FANTEST`, disconnect Rail A's `5 V` wire (keep `GND` shared!) so Rail A never back-feeds a host USB port.
+### 3.2 100% Solderless Dual-Rail Power & Protection (Screwdriver + Wago `221` Lever-Nuts Only!)
+**NEVER share one 5 V regulator between a `2 A` servo and the `ESP32-S3`/`TGS2611`, and NEVER power from a standard 5 V USB power bank (auto-shutoff during 30-min `IDLE_OPEN` rest!).**
+- **Two-Stage Pre-Wired Automotive Blade Fuses:**
+  1. Pre-wired **`10 A` inline ATC blade fuse holder** (`5 A` w/ `CN3722`) **within `10 cm` of battery `+`** protecting battery-to-charger wiring.
+  2. Pre-wired **`3 A` inline ATC blade fuse holder** on the solar controller `LOAD+` output feeding Rail A + Rail B.
+- **Rail A (`5.00 V` Clean Logic/Sensors):** Verified **low-quiescent (`≤ 3 mA` idle, `≤ 0.86 Wh/d`) `8–36 V → 5 V` synchronous buck** (`Pololu #2850` `D24V10F5` on screw-terminal header, or verified `≤ 3 mA` IP67 potted `8–36 V → 5 V` module) clipped into **Wago `221`**. *(Advanced soldered builds add `470 µF + 10 µF + 100 nF` X7R + `100 Ω` ferrite + `SMBJ18A` + `1N5819`.)*
+- **Rail B (`6.0 V 3 A` Servo Rail — `0.000 mA` Idle!):** Wire a pre-wired **IP67 epoxy-potted `8–36 V → 6 V 3 A` buck** (or **`Pololu #4092`** `50 V` max) **DOWNSTREAM of the opto-isolated relay's `COM–NO` contacts on its `12 V` INPUT!** That cuts Rail B's standby draw to **EXACTLY `0.000 mA`**, survives cold `-20 °C` `25.2 V` solar `V_oc` (`> 10–24 V` margin!), and provides galvanic isolation. Firmware waits `50 ms` for buck wake-up before pulsing `DS3218MG`, pulls `SERVO_PWM = LOW` `10 ms` before opening the relay, and enforces a hard `4.0 s` stall cutoff. *(Cheaper `Hobbywing 3A UBEC` `26 V` max is strictly bench/wall-brick only.)*
+- **Zero-Solder USB-C Back-Feed Protection:** Either plug a **\$4 inline USB-C Data-Only "Power Blocker"** onto your laptop cable (zero human error!) OR label the Wago `221` lever on Rail A's `+5 V → ESP32` wire **`5V RUN / FLIP OPEN FOR USB-SETUP`**.
+- **Color-Coded Wago `221` Single-Point Star Ground:** *"Flip orange lever UP → push bare wire in `11 mm` → snap DOWN → tug test."*
+  - **Wago A (`+12 V`):** Controller `LOAD+` → `3 A` fuse → Rail A `IN+` + Opto-Relay `COM` (Relay `NO` → Rail B `IN+`).
+  - **Wago B (`GND` 5-port Star Point):** Controller `LOAD−` + Rail A `IN−/OUT−` + Rail B `IN−/OUT−` + ESP32 `GND` + Relay `GND` + Fan FET `GND` + Servo `−`.
+  - **Wago C (`+5 V`):** Rail A `OUT+` → Relay `VCC` + Fan FET `V+` + (optional `TGS2611` `5V`) + labeled lever to ESP32 `5V`.
 
-### 3.3 Daily Off-Grid Power Budget & Inexpensive Global South Solar Kits (48 Closures/Day — Verified in Lean 4)
+### 3.3 Regional Zero-Solder Power & Solar Kits (48 Closures/Day — Verified in Lean 4)
 
-- **Chamber Daily Load (85% Buck Efficiency):**
-  - **$\text{CO}_2$-Only Chamber:** `~123 mW` avg (**`2.96 Wh/day`**) + `~0.72 Wh/day` low-quiescent (`≤ 2.5 mA`) solar charger = **`3.68 Wh/day`**.
-  - **Full $\text{CO}_2$ + $\text{CH}_4$ Chamber:** `~464 mW` avg (**`11.1 Wh/day`**, continuous `290 mW` TGS2611 heater + ADC) + `~0.72 Wh/day` charger = **`11.82 Wh/day`**.
-- **CRITICAL Controller Trap:** Avoid cheap \$8 generic backlit-LCD PWM solar bricks — their backlit display draws `15–25 mA` (`4.3–7.2 Wh/day`) 24/7, burning **>2.4× more energy than the entire $\text{CO}_2$ chamber**! Use a **no-LCD low-quiescent (`< 3 mA`) `CN3722` / `CN3791` MPPT charger board** (~\$7–\$12 globally) or a rugged no-LCD controller (`Morningstar SunGuard 4.5 A` IP68 ~\$28; `Renogy Wanderer 10 A` ~\$20–\$25).
-- **Zero-Hazmat Global South Local Battery Sourcing:** Where lithium packs are expensive or air-freight restricted, commodity **`12 V 7 Ah` / `12 Ah` AGM Sealed Lead-Acid (SLA)** alarm/UPS/motorcycle batteries are sold in nearly every town worldwide for **\$14–\$28** and operate safely below `0 °C` without BMS cold-charge lockout.
+- **Daily Loads (85% Buck Efficiency + `≤ 0.86 Wh/d` Rail A Idle):**
+  - **Bench / Backyard (Wall Power):** Plug any UL-listed **`12 V 3 A`** (or **Adafruit `PID 352` `12 V 5 A`**) wall brick (\$12) straight into `Wago A/B`.
+  - **Zero-Solder Solar (Built-In LVD + Reverse-Polarity — Zero Discrete Soldering!):**
+    - **`Renogy Wanderer 10 A` PWM (~\$22, screw terminals, push-button SLA/LiFePO₄ selector, built-in `LOAD` LVD):** `2.88 Wh/d` idle (`0.50` PWM derating) → `CO₂-only` `6.70 Wh/d < 10.0 Wh/d` on **`20 W` panel @ `1.0 PSH`**; `CO₂+CH₄` `14.84 Wh/d < 15.0 Wh/d` on **`30 W` panel @ `1.0 PSH`**!
+    - **`Victron SmartSolar MPPT 75/10` (~\$65, screw terminals, 1-tap phone app presets, `75 V` max, built-in LVD):** `7.20 Wh/d` max idle (`0.65` MPPT derating) → `CO₂+CH₄` `19.16 Wh/d < 19.50 Wh/d` on **`30 W` panel @ `1.0 PSH`**!
+  - **Advanced Maker Low-Cost MPPT (`CN3722` `13.6–13.8 V` SLA / `14.4 V` LFP or `CN3767` + `< 1 mA` solid-state LVD):** `0.72 Wh/d` idle → cuts panel size to `10 W` ($\text{CO}_2$-only) or `20 W` ($\text{CO}_2+\text{CH}_4$). **NEVER use `CN3791` (1S 4.2 V Li-ion — burns on 12 V!), \$8 backlit-LCD blue PWM bricks (`25 mA = 7.2 Wh/d`), or relay+LED `XH-M609` LVD modules (`35–50 mA`)!**
+- **Locally Sourceable (No Air-Freight) Global South Batteries & Lifespan Honesty:** Commodity **`12 V 7 Ah` / `12 Ah` AGM SLA** alarm/UPS/motorcycle batteries are sold in nearly every town worldwide (**\$14–\$28**). At `35–45 °C` tropical heat, AGM SLA lasts **`~1–2 yr` (`200–400` cycles @ 50% DoD)** vs. **`5–8+ yr` (`2,000–4,000` cycles @ 80% DoD)** for `LiFePO₄`.
 
-| Off-Grid Kit Tier | Solar Panel (36-Cell `12 V` / `18 Vmp`) | Charge Controller (`< 3–10 mA` idle) | Battery (Conservative DoD) | Est. Kit Cost | Verified Field Performance (`0.65` Derating) |
+| Regional Zero-Solder Kit | Solar Panel (`12 V` / `18 Vmp`) | Screw-Terminal Controller (Built-In LVD) | Battery (Conservative DoD) | Est. Kit Cost | Verified Autonomy (Lean 4 Checked) |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| **S1: Global South $\text{CO}_2$-Only Budget** | **`10 W` monocrystalline glass/ETFE** (Eco-Worthy / Renogy / local 12 V panel, ~\$12–\$16) | **`CN3722` / `CN3791` MPPT board** (no LCD, `< 2 mA` idle, ~\$7–\$10; set `13.8 V` SLA or `14.4 V` LiFePO₄) | Local **`12 V 7 Ah` AGM SLA** (`42 Wh` @ 50% DoD, ~\$14–\$20) | **~\$33–\$46** | **>11 days** zero-sun buffer; `19.5 Wh/d` (`>5×` load) at `3.0 PSH` rainy tropics; `9.75 Wh/d` (`>2.6×`) even under `1.5 PSH` monsoon canopy |
-| **S2: Global South Full $\text{CO}_2$ + $\text{CH}_4$** | **`20 W` 12 V monocrystalline** (Eco-Worthy / Newpowa / Renogy, ~\$18–\$25) | **`CN3722` 3–4 A MPPT** (~\$10) *or* **`Renogy Wanderer 10 A`** (~\$22) / **`SunGuard 4.5 A`** IP68 (~\$28) | Local **`12 V 12 Ah` AGM SLA** (`72 Wh` @ 50% DoD, ~\$22–\$28) *or* **`12.8 V (4S) 12 Ah` LiFePO₄** (`122.88 Wh` @ 80% DoD, ~\$38–\$45) | **~\$50–\$75** | **6.1 days** (SLA) / **10.4 days** (LiFePO₄) zero-sun buffer; `39.0 Wh/d` (`>3.2×` load) in rainy tropics; **still net-positive (`13.0 > 11.82 Wh/d`) even at `1.0 PSH` heavy overcast!** |
-| **S3: Sub-Arctic / High-Latitude $\text{CO}_2$ + $\text{CH}_4$** | **`30 W` 12 V monocrystalline** (~\$28–\$35) | **Victron SmartSolar 75/10** *or* **`Morningstar SunGuard 4.5 A`** (IP68 epoxy-potted) | **`12 V 18 Ah` AGM SLA** (sub-zero safe; no LiFePO₄ `0 °C` cutoff lockout) | **~\$85–\$115** | `29.25 Wh/d` (`>2.4×` load) at `1.5 PSH` high-latitude shoulder season; operates safely down to `-20 °C` |
+| **Tier G1: Global South Zero-Solder ($\text{CO}_2$-Only)** | **`20 W` 12 V monocrystalline** (~\$18–\$24) | **`Renogy Wanderer 10 A`** (screw terminals + built-in LVD + polarity guard, ~\$22) | Local **`12 V 7 Ah` AGM SLA** (`42 Wh` @ 50% DoD, ~\$14–\$20) | **~\$54–\$66** | **>6 days** zero-sun buffer; **`10.0 > 6.70 Wh/d`** even at **`1.0 PSH` open-sky monsoon overcast / forest clearing** *(zero soldering!)* |
+| **Tier G2: Global South Zero-Solder ($\text{CO}_2$ + $\text{CH}_4$)** | **`30 W` 12 V monocrystalline** (~\$26–\$34) | **`Renogy Wanderer 10 A`** (built-in LVD, ~\$22) *(Advanced MPPT alt: `CN3722` + `< 1 mA` LVD w/ `20 W` panel)* | Local **`12 V 12 Ah` AGM SLA** (`72 Wh` @ 50% DoD, ~\$22–\$28) *or* **`12.8 V 12 Ah` LiFePO₄** (~\$42) | **~\$70–\$100** | **~5–8 days** zero-sun buffer; **`15.0 > 14.84 Wh/d`** net-positive even at **`1.0 PSH` open-sky overcast** |
+| **Tier W1: Wealthier Plug-and-Play (NA / EU — $\text{CO}_2$ + $\text{CH}_4$)** | **`30 W` 12 V monocrystalline** (~\$30–\$38) | **`Victron SmartSolar MPPT 75/10`** (phone-app 1-tap `LiFePO₄`/`AGM` preset + built-in LVD + `75 V` max, ~\$65) | **`12.8 V (4S) 12 Ah` LiFePO₄** (`122.88 Wh` @ 80% DoD, ~\$42) *(use `12 V 18 Ah` AGM SLA below `0 °C`; `-30 to -50%` cold derating at `-20 °C`)* | **~\$135–\$145** | **>6–10 days** zero-sun buffer; **`19.50 > 19.16 Wh/d`** at `1.0 PSH` and **`29.25 Wh/d` (`>1.5×`)** at `1.5 PSH` *(polar night `< 0.5 PSH` requires battery swaps or disabling `TGS2611` heater)* |
 
-- **Field Solar Mounting Rules:**
-  1. Stake the solar panel **`1.5–2.0 m` away** on bamboo/PVC/wood (tilted `15–25°` toward the equator so tropical rain sheds dust/debris) — **never cast a shadow over the soil/wetland collar** (shading alters soil temperature & plant/algal gas exchange!). On floating wetland rafts, mount the panel *behind* the `110°` lid swing arc as counterweight.
-  2. Put the battery, dual-buck board, and solar controller inside a **white/reflective shaded IP65 box** elevated off wet ground (`35–45 °C` direct sun shortens battery life), wired with `16 AWG` outdoor cable + inline **`3 A` fuse** (`MC4`/`XT60` connectors; still **ZERO silicone** near the chamber!).
+> [!CAUTION]
+> **CRITICAL ENVIRONMENTAL, $\text{H}_2$ SENSOR-INTEGRITY & FLOATING-RAFT RULES**
+> 1. **Wetland Lead-Acid Containment & Certified Recycling:** A `12 V 12 Ah` AGM SLA battery contains **~2.5 kg of toxic lead ($\text{Pb}/\text{PbO}_2$) and sulfuric acid** — it is **NOT** zero-hazmat! **NEVER mount an AGM SLA battery OR solar panel on the floating wetland EVA collar** (a `20–30 W` panel + battery exceeds the `~3.0 kg` ring payload, capsizes the chamber, acts as a wind sail, and induces `2–5×` artificial gas-transfer / ebullition wave-pumping!). For floating marshes/lakes, keep batteries and panels **on dry upland shore well above flood/high-tide stage** (or on a separate moored buoy `≥ 2 m` downwind for open water, using non-lead `LiFePO₄`), feeding `12 V` via a lightweight floating `2–5 m` `16 AWG` umbilical zipped to small foam floats. **Retrieve every spent battery and return it to a certified recycler** — informal lead-acid disposal causes severe community and child lead poisoning.
+> 2. **Vented SLA Enclosure `≥ 2.0 m` DOWNWIND (`TGS2611-E00` $\text{H}_2$ Protection!):** AGM SLA batteries vent trace **$\text{H}_2$** and acidic mist during warm charging; `TGS2611-E00`'s charcoal filter does **NOT** scrub $\text{H}_2$, causing phantom midday $\text{CH}_4$ spikes — and sealing a charging SLA in an airtight IP65 box risks $\text{H}_2$ accumulation and diurnal condensation! Fit every battery box with a **top-sidewall M12 IP68 hydrophobic `ePTFE` breather plug**, a **`2 mm` mesh bottom drain weep hole**, and a `50 g` silica-gel pack; separate or conformal-coat electronics from SLA terminals; cap non-temp-compensated hot-climate SLA chargers at **`13.6–13.8 V` float-only**; and site the shaded white box **`≥ 2.0 m` DOWNWIND** of the chamber & Xu vent.
+> 3. **Poleward & Downwind Panel Placement (Canopy & Wake Guard):** Stake the solar panel **poleward** of the collar (**due North** in NH, **due South** in SH; near the equator $\pm 23.5^\circ$, low `< 0.5 m` mount **`≥ 2.5 m` away** offset opposite seasonal declination) AND **`≥ 5×` panel height (`~2.5–3 m`) downwind** of prevailing wind so neither low-angle shadows nor turbulent Venturi wake perturb the collar or Xu vent. Note that **closed tropical rainforest understory receives only `1–5%` of open-sky sun (`~0.05–0.25 PSH/day`)** and cannot sustain small solar panels — pole-mount in a canopy gap or run periodic battery-swap campaigns.
 
 ---
 
@@ -101,12 +108,13 @@ $$R_{\text{pu,chamber}} = \frac{10\,000}{9} = 1111.\overline{1}\,\Omega \implies
 
 ## 5. Multi-Unit Field Proof Gate (Before Public v1.0 Release & Wide Sharing)
 
-Keep the `Pre-Bench Specification` label intact until **at least 2–3 physical units** have completed the following real-world validation milestones and their raw evidence is committed under `hardware/gaia-flux-chamber-v1/validation/`:
+Keep the `Pre-Bench Specification` label intact until **at least 2–3 physical units** complete these real-world milestones and **100% of raw validation logs — unfiltered, including rejected cycles, stall/drift events, `REJECTED_HUMIDITY_CONFOUND` rates, and failed trials (zero cherry-picking!)** — are committed under `hardware/gaia-flux-chamber-v1/validation/`:
 
-1. **Mechanical & Power Endurance Log (≥ 72 h / 144 Closures per Unit):** Zero reed-switch false opens, zero servo stall-cutoff events on unobstructed collars, `0 mA` verified idle servo draw, and live solar recharge curve on Tier S1/S2 confirming net-positive battery SoC across cloudy days.
-2. **Inter-Unit Replicate Precision Test (2–3 Units Side-by-Side):** Co-locate 2–3 chambers within `1 m` over uniform soil/compost for ≥ 24 h; publish inter-chamber CV% on `fco2_best` and `fch4_total` alongside raw 5-second CSVs.
+1. **Mechanical, Solar Recharge & Charge-Swing Stability Log (≥ 72 h / 144 Closures per Unit):** Zero reed-switch false opens, zero servo stall-cutoffs on unobstructed collars, `0 mA` verified idle servo draw, net-positive solar recharge on Tier S1/S2, AND verified `TGS2611-E00` rail stability (`|ΔV_c| ≤ 0.03 V` between nighttime `12.2 V` battery and midday `13.8–14.4 V` solar charging).
+2. **Homogeneous Side-by-Side Replicate Precision (2–3 Units):** Because natural soil spatial variance can exceed `20–30%` within `1 m`, co-locate 2–3 units over a **homogeneous bench/compost test bed** (or paired dual-collar swap) for ≥ 24 h; publish inter-chamber CV% (target `CO₂ CV ≤ 15%`) and raw 5-second CSVs.
 3. **SCD41 Acoustic & Solar-Heating Bench Check:** Publish `FANTEST` serial logs (`std_off` vs. `std_on`) and full-sun midday `t_delta_c` (`≤ 1.5 °C` with aluminized Mylar exterior).
-4. **Optional Reference Inter-Comparison (Gold Standard):** Co-locate one unit beside a university/agency LI-COR `LI-8100A`/`LI-7810` or Picarro analyzer (or certified gas-syringe GC pull) and publish the Bland–Altman slope/offset bias and empirical `TGS2611-E00` MDF.
+4. **Reference Inter-Comparison (Required for `Reference-Validated` Status):** Co-locate one unit beside a university/agency LI-COR `LI-8100A`/`LI-7810` or Picarro analyzer (or certified gas-syringe GC pull) and publish Bland–Altman slope/offset bias and empirical `TGS2611-E00` MDF. *(Completing Gates 1–3 + 5 without Gate 4 upgrades status strictly to **`Field-Tested Replicate Prototype`**, NOT `Reference-Validated Absolute Accuracy`!)*
 5. **Tagged Reproducible Firmware Release (`sensor-v1.0.0`):** Push signed git tag so `.github/workflows/firmware-release.yml` publishes double-build-verified `gaia-flux-chamber-*-factory.bin`, `SHA256SUMS.txt`, and SLSA Level 3 Sigstore attestations alongside STL exports rendered from `flux_chamber_lid.scad`.
+
 
 

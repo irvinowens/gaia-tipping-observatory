@@ -355,20 +355,36 @@ theorem chamber_i2c_n9_and_autonomy_bounds :
   norm_num
 
 /-- Theorem F7.2: Global South & temperate solar sizing with conservative `0.65` end-to-end
-derating (heat + dust + controller + battery round-trip loss) and `2.5 mA @ 12 V` (`0.72 Wh/d`)
-low-quiescent solar controller draw vs. `25 mA` (`7.2 Wh/d`) backlit-LCD PWM waste; plus
-50%-DoD locally sourceable AGM SLA (`7 Ah`, `12 Ah`) and 80%-DoD 4S LiFePO₄ autonomy bounds. -/
+MPPT derating (heat + dust + MPPT + battery round-trip loss) and `2.5 mA @ 12 V` (`0.72 Wh/d`)
+micropower MPPT+LVD draw (`CN3722`/`CN3767` + `< 1 mA` solid-state LVD), contrasted against:
+- `25 mA` (`7.2 Wh/d`) backlit-LCD PWM trap (`> 2.4×` CO₂ chamber load),
+- `10 mA` (`2.88 Wh/d`) PWM `Renogy Wanderer` (`0.50` PWM derating: net-negative at `1.0 PSH`,
+  net-positive at `1.5 PSH`),
+- `25 mA` (`7.2 Wh/d`) worst-case `Victron 75/10` on Tier S3 `30 W` at `1.5 PSH` (`> 1.5×` load),
+- Cold-weather `-20 °C` 36-cell `V_oc = 25.2335 V` (`< 0.8 V` margin on 26 V UBEC vs `> 24 V`
+  margin on 50 V `Pololu #4092`), and
+- 50%-DoD locally sourceable AGM SLA (`7 Ah`, `12 Ah`) and 80%-DoD 4S LiFePO₄ autonomy bounds. -/
 theorem solar_offgrid_and_global_south_battery_bounds :
-    let e_ctrl : ℝ := (25 / 10000) * 12 * 24        -- 0.72 Wh/d (2.5 mA CN3722/MPPT board)
-    let e_bad_pwm : ℝ := (25 / 1000) * 12 * 24      -- 7.20 Wh/d (25 mA backlit-LCD PWM trap)
-    let e_co2_tot : ℝ := 296 / 100 + e_ctrl         -- 3.68 Wh/d
-    let e_ch4_tot : ℝ := 111 / 10 + e_ctrl          -- 11.82 Wh/d
-    let derate : ℝ := 65 / 100
-    let harv_10w_tropics : ℝ := 10 * 3 * derate     -- 19.50 Wh/d (3.0 PSH rainy tropics)
-    let harv_10w_canopy : ℝ := 10 * (3 / 2) * derate -- 9.75 Wh/d (1.5 PSH forest/monsoon)
-    let harv_20w_tropics : ℝ := 20 * 3 * derate     -- 39.00 Wh/d (3.0 PSH rainy tropics)
-    let harv_20w_overcast : ℝ := 20 * 1 * derate    -- 13.00 Wh/d (1.0 PSH heavy overcast)
-    let harv_30w_highlat : ℝ := 30 * (3 / 2) * derate -- 29.25 Wh/d (1.5 PSH sub-Arctic)
+    let e_ctrl : ℝ := (25 / 10000) * 12 * 24             -- 0.72 Wh/d (CN3722/CN3767 + <1 mA LVD)
+    let e_pwm_10ma : ℝ := (10 / 1000) * 12 * 24          -- 2.88 Wh/d (Renogy Wanderer 10 A PWM)
+    let e_bad_pwm : ℝ := (25 / 1000) * 12 * 24           -- 7.20 Wh/d (25 mA backlit-LCD PWM / Victron max)
+    let e_co2_tot : ℝ := 296 / 100 + e_ctrl              -- 3.68 Wh/d
+    let e_ch4_tot : ℝ := 111 / 10 + e_ctrl               -- 11.82 Wh/d
+    let e_ch4_pwm : ℝ := 111 / 10 + e_pwm_10ma           -- 13.98 Wh/d
+    let e_ch4_vic : ℝ := 111 / 10 + e_bad_pwm            -- 18.30 Wh/d
+    let derate_mppt : ℝ := 65 / 100
+    let derate_pwm : ℝ := 50 / 100
+    let harv_10w_tropics : ℝ := 10 * 3 * derate_mppt     -- 19.50 Wh/d (3.0 PSH rainy tropics)
+    let harv_10w_clearing : ℝ := 10 * (3 / 2) * derate_mppt -- 9.75 Wh/d (1.5 PSH open-sky overcast/clearing)
+    let harv_20w_tropics : ℝ := 20 * 3 * derate_mppt     -- 39.00 Wh/d (3.0 PSH rainy tropics)
+    let harv_20w_overcast : ℝ := 20 * 1 * derate_mppt    -- 13.00 Wh/d (1.0 PSH MPPT heavy overcast)
+    let e_railA_idle : ℝ := (3 / 1000) * 12 * 24         -- 0.864 Wh/d (3 mA low-quiescent Rail A buck)
+    let harv_20w_pwm_1 : ℝ := 20 * 1 * derate_pwm        -- 10.00 Wh/d (1.0 PSH PWM)
+    let harv_20w_pwm_15 : ℝ := 20 * (3 / 2) * derate_pwm -- 15.00 Wh/d (1.5 PSH PWM)
+    let harv_30w_pwm_1 : ℝ := 30 * 1 * derate_pwm        -- 15.00 Wh/d (1.0 PSH 30W zero-solder PWM)
+    let harv_30w_mppt_1 : ℝ := 30 * 1 * derate_mppt      -- 19.50 Wh/d (1.0 PSH 30W Victron MPPT)
+    let harv_30w_highlat : ℝ := 30 * (3 / 2) * derate_mppt -- 29.25 Wh/d (1.5 PSH sub-Arctic)
+    let voc_minus20c : ℝ := (218 / 10) * (1 + (35 / 10000) * 45) -- 25.2335 V at -20 °C
     let sla7_co2_days : ℝ := (12 * 7 * (1 / 2)) / e_co2_tot
     let sla7_ch4_days : ℝ := (12 * 7 * (1 / 2)) / e_ch4_tot
     let sla12_ch4_days : ℝ := (12 * 12 * (1 / 2)) / e_ch4_tot
@@ -376,10 +392,17 @@ theorem solar_offgrid_and_global_south_battery_bounds :
     let lfp12_ch4_days : ℝ := ((128 / 10) * 12 * (8 / 10)) / e_ch4_tot
     e_bad_pwm > 2 * (296 / 100) ∧
     harv_10w_tropics > 5 * e_co2_tot ∧
-    harv_10w_canopy > (26 / 10) * e_co2_tot ∧
+    harv_10w_clearing > (26 / 10) * e_co2_tot ∧
     harv_20w_tropics > (32 / 10) * e_ch4_tot ∧
     harv_20w_overcast > e_ch4_tot ∧
-    harv_30w_highlat > (24 / 10) * e_ch4_tot ∧
+    harv_20w_pwm_1 < e_ch4_pwm ∧
+    harv_20w_pwm_15 > e_ch4_pwm ∧
+    harv_20w_pwm_1 > (296 / 100) + e_pwm_10ma + e_railA_idle ∧
+    harv_30w_pwm_1 > e_ch4_pwm + e_railA_idle ∧
+    harv_30w_mppt_1 > e_ch4_vic + e_railA_idle ∧
+    harv_30w_highlat > (15 / 10) * e_ch4_vic ∧
+    26 - voc_minus20c < 8 / 10 ∧
+    50 - voc_minus20c > 24 ∧
     11 < sla7_co2_days ∧
     (35 / 10) < sla7_ch4_days ∧
     6 < sla12_ch4_days ∧

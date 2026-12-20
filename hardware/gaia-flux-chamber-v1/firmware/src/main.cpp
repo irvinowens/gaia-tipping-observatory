@@ -800,6 +800,51 @@ void handle_serial_cli() {
                 } else {
                     Serial.println("ERR: SET_COLLAR_AGE expects finite hours in [0, 100000]");
                 }
+            } else if (std::strncmp(buf, "SET_SITE ", 9U) == 0) {
+                // Format: SET_SITE <site_id> <soil|floating_water> <collar_height_cm>
+                char s_id[24]{};
+                char m_str[16]{};
+                double c_cm = -1.0;
+                if (std::sscanf(buf + 9, "%23s %15s %lf", s_id, m_str, &c_cm) == 3 &&
+                    gaia_flux::is_safe_csv_ident(s_id) &&
+                    (std::strcmp(m_str, "soil") == 0 || std::strcmp(m_str, "floating_water") == 0) &&
+                    std::isfinite(c_cm) && c_cm >= 0.0 && c_cm <= 50.0) {
+                    copy_cstr_bounded(g_pcfg.site_id, sizeof(g_pcfg.site_id), s_id);
+                    copy_cstr_bounded(g_pcfg.mode_str, sizeof(g_pcfg.mode_str), m_str);
+                    g_pcfg.collar_height_cm = c_cm;
+                    g_prefs.putString("site_id", g_pcfg.site_id);
+                    g_prefs.putString("mode", g_pcfg.mode_str);
+                    g_prefs.putDouble("col_cm", g_pcfg.collar_height_cm);
+                    Serial.printf("SET_SITE ok site=%s mode=%s collar_cm=%.1f\n",
+                                  g_pcfg.site_id, g_pcfg.mode_str, g_pcfg.collar_height_cm);
+                } else {
+                    Serial.println("ERR: SET_SITE <alnum_site_id> <soil|floating_water> <0..50>");
+                }
+            } else if (std::strcmp(buf, "SET_WIFI_OFF") == 0) {
+                g_pcfg.wifi_ssid[0] = '\0';
+                g_pcfg.wifi_pass[0] = '\0';
+                g_pcfg.sync_url[0]  = '\0';
+                g_prefs.putString("ssid", "");
+                g_prefs.putString("pass", "");
+                g_prefs.putString("sync_url", "");
+                Serial.println("SET_WIFI_OFF ok (100% offline MicroSD mode)");
+            } else if (std::strncmp(buf, "SET_WIFI ", 9U) == 0) {
+                // Format: SET_WIFI <ssid_no_space> <pass_no_space> <https_url> (password NEVER echoed!)
+                char ssid[33]{};
+                char pass[65]{};
+                char url[128]{};
+                if (std::sscanf(buf + 9, "%32s %64s %127s", ssid, pass, url) == 3 &&
+                    is_safe_https_url(url)) {
+                    copy_cstr_bounded(g_pcfg.wifi_ssid, sizeof(g_pcfg.wifi_ssid), ssid);
+                    copy_cstr_bounded(g_pcfg.wifi_pass, sizeof(g_pcfg.wifi_pass), pass);
+                    copy_cstr_bounded(g_pcfg.sync_url, sizeof(g_pcfg.sync_url), url);
+                    g_prefs.putString("ssid", g_pcfg.wifi_ssid);
+                    g_prefs.putString("pass", g_pcfg.wifi_pass);
+                    g_prefs.putString("sync_url", g_pcfg.sync_url);
+                    Serial.println("SET_WIFI ok (credentials stored in NVS; MicroSD backup always active)");
+                } else {
+                    Serial.println("ERR: SET_WIFI requires valid https:// endpoint URL");
+                }
             } else if (std::strcmp(buf, "DUMP_SUMMARY") == 0) {
                 if (g_lfs_ok && LittleFS.exists("/flux_summary.csv")) {
                     File f = LittleFS.open("/flux_summary.csv", FILE_READ);
