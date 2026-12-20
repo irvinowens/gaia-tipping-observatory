@@ -1,0 +1,7 @@
+# Name,   Type, SubType, Offset,   Size,     Flags
+# GAIA Open GHG Ground Node v1 — Immutable 4 MB Partition Table (Zero Remote OTA Slot)
+# Common denominator across ESP32-C3 (4 MB) and ESP32-S3 (4–8 MB) boards.
+# Remote OTA is intentionally excluded: updates happen strictly via physical USB Web Serial.
+nvs,      data, nvs,     0x009000, 0x007000,
+factory,  app,  factory, 0x010000, 0x200000,
+littlefs, data, spiffs,  0x210000, 0x1F0000,

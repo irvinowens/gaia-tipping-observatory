@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; connect-src 'self' https://github.com https://objects.githubusercontent.com https://api.github.com;">
+<title>GAIA Open GHG Ground Node v1 — Verified Browser Flasher &amp; Zero-RF USB Setup</title>
+<style>
+  :root {
+    --bg: #f7f5f0; --card: #ffffff; --ink: #102330; --muted: #526573;
+    --emerald: #1a6b54; --emerald-soft: rgba(26, 107, 84, 0.11);
+    --amber: #b45309; --amber-soft: rgba(180, 83, 9, 0.11);
+    --red: #b91c1c; --red-soft: rgba(185, 28, 28, 0.11);
+    --border: rgba(16, 35, 48, 0.13);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #070c16; --card: #0e1726; --ink: #eef4fa; --muted: #93a8be;
+      --emerald: #34d399; --emerald-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24; --amber-soft: rgba(251, 191, 36, 0.14);
+      --red: #f87171; --red-soft: rgba(248, 113, 113, 0.14);
+      --border: rgba(148, 179, 212, 0.18);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; padding: 24px 16px 56px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+  h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+  h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--emerald-soft); color: var(--emerald); }
+  .pill.warn { background: var(--amber-soft); color: var(--amber); }
+  .pill.err { background: var(--red-soft); color: var(--red); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .mono { font-family: var(--mono); font-size: 0.82rem; word-break: break-all; }
+  .board-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+  .board-btn { text-align: left; padding: 12px; border-radius: 10px; border: 1.5px solid var(--border); background: transparent; color: var(--ink); cursor: pointer; font: inherit; min-height: 74px; }
+  .board-btn.active { border-color: var(--emerald); background: var(--emerald-soft); }
+  .board-btn strong { display: block; font-size: 0.9rem; }
+  .board-btn span { display: block; font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+  .trust-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+  .trust-list li { display: flex; gap: 8px; font-size: 0.9rem; }
+  .trust-list .chk { color: var(--emerald); font-weight: 700; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; min-height: 46px; border-radius: 10px; border: 0; background: var(--emerald); color: #ffffff; font-weight: 600; font-size: 0.95rem; cursor: pointer; text-decoration: none; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.secondary { background: transparent; color: var(--ink); border: 1px solid var(--border); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 10px; }
+  label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 4px; }
+  input, select { width: 100%; padding: 10px 11px; min-height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); font: inherit; font-size: 0.9rem; }
+  pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 0.78rem; }
+  details { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  .banner { padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 0.88rem; }
+  .banner.warn { background: var(--amber-soft); border: 1px solid var(--amber); }
+  footer { text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>GAIA Open GHG Ground Node v1</h1>
+      <div class="muted">Zero-Trust Reproducible Binary Verifier &amp; Zero-RF USB Serial Provisioner</div>
+    </div>
+    <span class="pill" id="release-pill">v1.0.0 · SLSA L3 Attested</span>
+  </header>
+
+  <div class="banner warn" id="browser-warn" style="display:none">
+    <strong>Desktop Chrome, Edge, or Opera required for Web Serial:</strong> You can still verify SHA-256 checksums, download the binary, or build locally from public source below.
+  </div>
+
+  <!-- Card 1: Board Selector -->
+  <section class="card">
+    <h2>1. Choose Your ESP32 Board</h2>
+    <p class="muted" style="margin:0">Use a <strong>data-capable USB-C cable</strong> (not charge-only). All 5 boards share one verified open-source codebase with zero third-party library dependencies.</p>
+    <div class="board-grid" id="board-grid">
+      <button class="board-btn active" type="button" data-env="adafruit_qtpy_esp32s3_nopsram" data-chip="ESP32-S3">
+        <strong>QT Py ESP32-S3</strong><span>Recommended · Native STEMMA QT</span>
+      </button>
+      <button class="board-btn" type="button" data-env="adafruit_feather_esp32s3_nopsram" data-chip="ESP32-S3">
+        <strong>Feather ESP32-S3</strong><span>Native STEMMA QT · LiPo Ready</span>
+      </button>
+      <button class="board-btn" type="button" data-env="seeed_xiao_esp32s3" data-chip="ESP32-S3">
+        <strong>XIAO ESP32-S3</strong><span>Compact · Global APAC/EU</span>
+      </button>
+      <button class="board-btn" type="button" data-env="esp32-s3-devkitc-1" data-chip="ESP32-S3">
+        <strong>ESP32-S3 DevKitC</strong><span>Commodity · Header Jumpers</span>
+      </button>
+      <button class="board-btn" type="button" data-env="seeed_xiao_esp32c3" data-chip="ESP32-C3">
+        <strong>XIAO ESP32-C3</strong><span>Ultra-Budget RISC-V · 4 MB</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Card 2: Binary Trust & Client-Side SubtleCrypto SHA-256 Gate -->
+  <section class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <h2 style="margin:0">2. Verify Binary Integrity Before Flashing</h2>
+      <span class="pill warn" id="sha-pill">Load release .bin &amp; SHA-256 to verify in browser</span>
+    </div>
+    <ul class="trust-list">
+      <li><span class="chk">&#10003;</span><div><strong>Built in Public (GitHub SLSA Level 3):</strong> Compiled automatically inside our digest-pinned <code>Dockerfile.repro</code> on GitHub Actions—never built privately on a laptop.</div></li>
+      <li><span class="chk">&#10003;</span><div><strong>Tamper-Evident Fingerprint (SHA-256 + Sigstore Rekor):</strong> Every release binary and manifest is double-built for bit-for-bit equality and attested publicly in Sigstore Rekor.</div></li>
+      <li><span class="chk">&#10003;</span><div><strong>Zero Silent Remote OTA:</strong> Remote OTA is physically compiled out (<code>GAIA_ENABLE_REMOTE_OTA=0</code>). Updates happen only when you plug in USB-C.</div></li>
+    </ul>
+
+    <div class="grid2" style="margin-top:12px">
+      <div>
+        <label for="bin-file-input">Verify Downloaded <code>factory.bin</code> in Browser</label>
+        <input type="file" id="bin-file-input" accept=".bin">
+      </div>
+      <div>
+        <label for="expected-sha-input">Expected SHA-256 (from GitHub Release <code>SHA256SUMS.txt</code>)</label>
+        <input type="text" id="expected-sha-input" class="mono" placeholder="Paste 64-hex SHA-256 from SHA256SUMS.txt">
+      </div>
+    </div>
+    <div class="muted mono" id="computed-sha-out" style="margin-top:8px">Computed in-browser SHA-256 (SubtleCrypto): (waiting for binary)</div>
+
+    <div class="cta-row">
+      <a class="btn" id="gh-release-link" href="https://github.com/irvinowens/gaia-tipping-observatory/releases" target="_blank" rel="noopener noreferrer">Open Attested GitHub Releases</a>
+      <button class="btn secondary" id="copy-verify-cmd" type="button">Copy CLI Verify Command</button>
+    </div>
+
+    <details>
+      <summary>Inspect Cryptographic Proof &amp; Independent Docker Rebuild Commands</summary>
+      <pre id="cli-verify-block"></pre>
+      <p class="muted"><strong>Flash verified binary via CLI:</strong> <code id="esptool-cmd"></code></p>
+      <p class="muted"><em>Strict CSP (<code>script-src 'self'</code>), zero external CDNs, zero cookies, zero tracking.</em></p>
+    </details>
+  </section>
+
+  <!-- Card 3: Zero-RF USB Web Serial Provisioning -->
+  <section class="card">
+    <h2>3. Zero-RF USB Provisioning &amp; Privacy Shield (No Open Wi-Fi AP)</h2>
+    <p class="muted" style="margin-top:0">Configure Wi-Fi, openSenseMap sensor IDs, and your latitude-normalized privacy grid (default <strong>0.02&deg; &approx; 2.2 km</strong>, elevation omitted, 15-min batched uploads) directly over USB-C.</p>
+    <div class="cta-row" style="margin-bottom:14px">
+      <button class="btn" id="btn-connect-serial" type="button">Connect Node via USB Web Serial</button>
+      <button class="btn secondary" id="btn-query-status" type="button" disabled>Check Live Sensors (STATUS)</button>
+      <span class="pill warn" id="serial-pill">Disconnected</span>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <label for="wifi-ssid">2.4 GHz Wi-Fi Network (SSID)</label>
+        <input id="wifi-ssid" maxlength="32" autocomplete="off" placeholder="HomeWiFi-2.4G">
+      </div>
+      <div>
+        <label for="wifi-pass">Wi-Fi Password (write-only to ESP32 NVS)</label>
+        <input id="wifi-pass" type="password" maxlength="64" autocomplete="off" placeholder="Never echoed back">
+      </div>
+      <div>
+        <label for="osem-box">openSenseMap Box ID (24 hex)</label>
+        <input id="osem-box" class="mono" maxlength="24" placeholder="5a8d1c25bc2d41001927a265">
+      </div>
+      <div>
+        <label for="osem-tok">openSenseMap Access Token (<code>useAuth: true</code>)</label>
+        <input id="osem-tok" type="password" maxlength="128" autocomplete="off" placeholder="Per-box authorization token">
+      </div>
+    </div>
+
+    <div class="grid3">
+      <div><label for="sid-xco2">Sensor ID: xCO2_dry</label><input id="sid-xco2" class="mono" maxlength="24" placeholder="24-hex ID"></div>
+      <div><label for="sid-co2">Sensor ID: CO2_raw</label><input id="sid-co2" class="mono" maxlength="24" placeholder="24-hex ID"></div>
+      <div><label for="sid-temp">Sensor ID: Temperature</label><input id="sid-temp" class="mono" maxlength="24" placeholder="24-hex ID"></div>
+      <div><label for="sid-rh">Sensor ID: Humidity</label><input id="sid-rh" class="mono" maxlength="24" placeholder="24-hex ID"></div>
+      <div><label for="sid-qa">Sensor ID: QA_Flags</label><input id="sid-qa" class="mono" maxlength="24" placeholder="24-hex ID"></div>
+      <div><label for="sid-pres">Sensor ID: Pressure (opt, 5 hPa)</label><input id="sid-pres" class="mono" maxlength="24" placeholder="Leave blank to omit"></div>
+      <div><label for="sid-ch4">Sensor ID: CH4_Proxy (Tier-2 opt)</label><input id="sid-ch4" class="mono" maxlength="24" placeholder="Optional Tier-2"></div>
+    </div>
+
+    <div class="grid2" style="margin-top:12px">
+      <div>
+        <label for="raw-lat">Approximate Latitude (snapped on-device)</label>
+        <input id="raw-lat" type="number" step="0.0001" min="-90" max="90" placeholder="37.7652">
+      </div>
+      <div>
+        <label for="raw-lon">Approximate Longitude (snapped on-device)</label>
+        <input id="raw-lon" type="number" step="0.0001" min="-180" max="180" placeholder="-122.2416">
+      </div>
+    </div>
+
+    <div style="margin-top:12px">
+      <label for="grid-step">Privacy Grid Precision (Latitude-Normalized)</label>
+      <select id="grid-step">
+        <option value="0.02" selected>0.02&deg; (~2.2 km) — Recommended Residential Privacy Default</option>
+        <option value="0.05">0.05&deg; (~5.5 km) — Wide Neighborhood</option>
+        <option value="0.10">0.10&deg; (~11 km) — City / Metro Grid</option>
+      </select>
+      <div class="muted mono" id="privacy-preview" style="margin-top:6px">Published coordinates preview: enter lat/lon above (elevation always omitted = 0).</div>
+    </div>
+
+    <div style="margin-top:12px">
+      <label style="display:flex; gap:8px; align-items:flex-start; font-weight:500;">
+        <input id="pddl-consent" type="checkbox" style="width:auto; min-height:20px; margin-top:2px;">
+        <span>I confirm this node is mounted <strong>outdoors</strong>, my coordinates will be snapped to the privacy grid above, and data uploaded to openSenseMap.org is irrevocably dedicated to the public domain (<strong>PDDL-1.0</strong>).</span>
+      </label>
+    </div>
+
+    <div class="cta-row">
+      <button class="btn" id="btn-provision" type="button" disabled>Send Verified Config Over USB Serial</button>
+    </div>
+    <pre id="serial-log" style="margin-top:12px; max-height:190px;">[Serial Console] Connect your GAIA Node via USB-C to inspect live sensor status and provision securely.</pre>
+  </section>
+
+  <footer>
+    <p><strong>Life-Safety Notice:</strong> Environmental monitoring prototype only — NOT a certified CO₂, CO, or explosive-methane safety alarm.</p>
+    <p>Made and maintained with Antigravity · Copyright &copy; 2027 Irvin Owens Jr. · Open Hardware (CERN-OHL-P-2.0 / MIT) &amp; Firmware (MIT).</p>
+  </footer>
+</div>
+
+<script src="./flasher.js" defer></script>
+</body>
+</html>
