@@ -1,0 +1,11 @@
+{
+  "name": "ble-virtual-aosp-ux-testing",
+  "description": "End-to-end virtualized BLE L2CAP-over-TCP (Core Spec 5.3) + headless AOSP (zero Play Services) native-Skia UI/UX testing, fault injection, and iterative usability review workflow for embedded firmware and Android mobile apps.",
+  "author": {
+    "name": "Irvin Owens Jr. & GAIA Engineering Swarm"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/irvinowens/gaia-tipping-observatory"
+  }
+}
