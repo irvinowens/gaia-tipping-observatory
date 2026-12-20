@@ -7,6 +7,8 @@
 
 ## 1. Chamber Geometry & Dual-Mode Mechanical Architecture
 
+![Side-by-side cutaway of Soil Mode and Floating Wetland Mode showing EPDM seal, inverted-J vent tube with bug mesh, flotation ring, and shore cable](docs/images/chamber_collar_floating_vent.jpg)
+
 - **Standard Collar Footprint:** **8-inch Schedule 40 / SDR-35 PVC** (`ID = 202.7 mm`, $A = 0.03227\,\mathrm{m}^2$) or metric **DN200 PVC** (`ID = 200.0 mm`, $A = 0.03142\,\mathrm{m}^2$).
 - **Goldilocks Headspace Ratio ($H_{\text{eff}} = V_{\text{eff}} / A$):** Target **`0.17–0.20 m`** (`V_eff = 5.4–6.3 L` after subtracting `~0.15 L` internal sensor/fan volume).
   - At $h_{\text{eff}} = 0.20\,\mathrm{m}$ ($20^\circ\mathrm{C}$, $101.3\,\mathrm{kPa}$): a modest $1.0\,\mu\mathrm{mol}\,\mathrm{m}^{-2}\,\mathrm{s}^{-1}$ soil $\text{CO}_2$ efflux raises headspace $\text{CO}_2$ by **`+7.2 ppm/min`** (`+58 ppm` in 8 min); a $50\,\mathrm{mg\,C}\,\mathrm{m}^{-2}\,\mathrm{d}^{-1}$ wetland $\text{CH}_4$ flux raises $\text{CH}_4$ by **`+5.2 ppm` in 15 min**.
@@ -33,8 +35,8 @@
 | :---: | :--- | :--- | :---: | :--- |
 | **1** | **MCU + Screw Shield** | **Pre-Soldered `ESP32-S3-DevKitC-1`** (\$8) snapped into **Screw-Terminal Breakout Shield** (\$6) *(Compact alt: Pre-Soldered `Seeed XIAO ESP32S3` + `XIAO Expansion Base` \$25 w/ built-in MicroSD+RTC; Maker alt: `QT Py`/`Feather ESP32-S3`)* | **\$14.00** | Screwdriver-only wiring (`GPIO4/5/6/7/10`, `8/9` I²C) — sold in nearly every country! |
 | **2** | **$\text{CO}_2$ Sensor** | **Adafruit SCD-41** STEMMA QT (`PID 5190`, I²C `0x62`) + **STEMMA QT-to-Female-Jumper (`PID 4397`)** | **\$51.45** | Mount on soft **EPDM** grommets (never silicone!); volatile `ASC=OFF` |
-| **3** | **Precision T/RH** | **Adafruit SHT45 PTFE** STEMMA QT (`PID 6174`, I²C `0x44`) | **\$13.50** | Factory hydrophobic IP67 PTFE filter (**essential** at 95%+ chamber RH!) |
-| **4** | **Barometer / Vent Monitor** | **Adafruit BMP581** (`PID 6411`, `0x47`) or **BMP390** (`PID 4816`, `0x77`) | **\$9.95** | Tracks live `P` (`±0.08 Pa` RMS) to verify Xu vent health & pressure-compensate SCD41 |
+| **3** | **Precision T/RH** | **Adafruit SHT45 PTFE** STEMMA QT (`PID 6174`, I²C `0x44`; alt: `PID 5665` + adhesive ePTFE filter) | **\$13.50** | Factory hydrophobic IP67 PTFE filter (**essential** at 95%+ chamber RH!) |
+| **4** | **Barometer / Vent Monitor** | **Adafruit BMP580** (`PID 6411`, `0x47`, `BMP581`-compatible) or **BMP390** (`PID 4816`, `0x77`) | **\$9.95** | Tracks live `P` (`±0.08 Pa` RMS) to verify Xu vent health & pressure-compensate SCD41 |
 | **5** | **Precision Offline RTC** | **Adafruit DS3231** STEMMA QT (`PID 5188`, `±2 ppm` TCXO, I²C `0x68`) + CR1220 cell | **\$13.95** | Exact UTC timestamps in remote marshes with zero Wi-Fi (auto-synced by [web/index.html](web/index.html)!) |
 | **6** | **MicroSD Logger** | **Pre-Soldered 3.3 V SPI MicroSD Module** (\$3) + 16–32 GB industrial `-40..+85°C` MicroSD (\$7) | **\$10.00** | Stores full 5-second raw closure CSV + COSORE/BAWLD-CH4 summary CSV |
 | **7** | **Waterproof Lid Servo** | **`DS3218MG`** 20 kg·cm IP66 metal-gear servo + aluminum horn | **\$12.00** | 4.8–6.8 V; switched on **high-side 12 V buck input** (`0.00 mA` idle!) |
@@ -57,11 +59,14 @@ $$R_{\text{pu,chamber}} = \frac{10\,000}{9} = 1111.\overline{1}\,\Omega \implies
 - **Never attach an unmodified SparkFun Qwiic `2.2 kΩ` board** (`I_OL` spikes to **`3.93 mA > 3.0 mA` — FAIL** unless rear pull-up jumper is cut).
 
 ### 3.2 100% Solderless Dual-Rail Power & Protection (Screwdriver + Wago `221` Lever-Nuts Only!)
+
+![Solderless wiring with Wago 221 lever-nuts and snap-in STEMMA QT sensor cables](docs/images/wago_lever_nut_wiring.jpg)
+
 **NEVER share one 5 V regulator between a `2 A` servo and the `ESP32-S3`/`TGS2611`, and NEVER power from a standard 5 V USB power bank (auto-shutoff during 30-min `IDLE_OPEN` rest!).**
 - **Two-Stage Pre-Wired Automotive Blade Fuses:**
   1. Pre-wired **`10 A` inline ATC blade fuse holder** (`5 A` w/ `CN3722`) **within `10 cm` of battery `+`** protecting battery-to-charger wiring.
   2. Pre-wired **`3 A` inline ATC blade fuse holder** on the solar controller `LOAD+` output feeding Rail A + Rail B.
-- **Rail A (`5.00 V` Clean Logic/Sensors):** Verified **low-quiescent (`≤ 3 mA` idle, `≤ 0.86 Wh/d`) `8–36 V → 5 V` synchronous buck** (`Pololu #2850` `D24V10F5` on screw-terminal header, or verified `≤ 3 mA` IP67 potted `8–36 V → 5 V` module) clipped into **Wago `221`**. *(Advanced soldered builds add `470 µF + 10 µF + 100 nF` X7R + `100 Ω` ferrite + `SMBJ18A` + `1N5819`.)*
+- **Rail A (`5.00 V` Clean Logic/Sensors):** Verified **low-quiescent (`≤ 3 mA` idle, `≤ 0.86 Wh/d`) `8–36 V → 5 V` synchronous buck** (`Pololu #2831` `D24V10F5` `5 V 1 A` or `Pololu #2850` `D24V25F5` `5 V 2.5 A` on screw-terminal header, or verified `≤ 3 mA` IP67 potted `8–36 V → 5 V` module) clipped into **Wago `221`**. *(Advanced soldered builds add `470 µF + 10 µF + 100 nF` X7R + `100 Ω` ferrite + `SMBJ18A` + `1N5819`.)*
 - **Rail B (`6.0 V 3 A` Servo Rail — `0.000 mA` Idle!):** Wire a pre-wired **IP67 epoxy-potted `8–36 V → 6 V 3 A` buck** (or **`Pololu #4092`** `50 V` max) **DOWNSTREAM of the opto-isolated relay's `COM–NO` contacts on its `12 V` INPUT!** That cuts Rail B's standby draw to **EXACTLY `0.000 mA`**, survives cold `-20 °C` `25.2 V` solar `V_oc` (`> 10–24 V` margin!), and provides galvanic isolation. Firmware waits `50 ms` for buck wake-up before pulsing `DS3218MG`, pulls `SERVO_PWM = LOW` `10 ms` before opening the relay, and enforces a hard `4.0 s` stall cutoff. *(Cheaper `Hobbywing 3A UBEC` `26 V` max is strictly bench/wall-brick only.)*
 - **Zero-Solder USB-C Back-Feed Protection:** Either plug a **\$4 inline USB-C Data-Only "Power Blocker"** onto your laptop cable (zero human error!) OR label the Wago `221` lever on Rail A's `+5 V → ESP32` wire **`5V RUN / FLIP OPEN FOR USB-SETUP`**.
 - **Color-Coded Wago `221` Single-Point Star Ground:** *"Flip orange lever UP → push bare wire in `11 mm` → snap DOWN → tug test."*
@@ -91,6 +96,35 @@ $$R_{\text{pu,chamber}} = \frac{10\,000}{9} = 1111.\overline{1}\,\Omega \implies
 > 2. **Vented SLA Enclosure `≥ 2.0 m` DOWNWIND (`TGS2611-E00` $\text{H}_2$ Protection!):** AGM SLA batteries vent trace **$\text{H}_2$** and acidic mist during warm charging; `TGS2611-E00`'s charcoal filter does **NOT** scrub $\text{H}_2$, causing phantom midday $\text{CH}_4$ spikes — and sealing a charging SLA in an airtight IP65 box risks $\text{H}_2$ accumulation and diurnal condensation! Fit every battery box with a **top-sidewall M12 IP68 hydrophobic `ePTFE` breather plug**, a **`2 mm` mesh bottom drain weep hole**, and a `50 g` silica-gel pack; separate or conformal-coat electronics from SLA terminals; cap non-temp-compensated hot-climate SLA chargers at **`13.6–13.8 V` float-only**; and site the shaded white box **`≥ 2.0 m` DOWNWIND** of the chamber & Xu vent.
 > 3. **Poleward & Downwind Panel Placement (Canopy & Wake Guard):** Stake the solar panel **poleward** of the collar (**due North** in NH, **due South** in SH; near the equator $\pm 23.5^\circ$, low `< 0.5 m` mount **`≥ 2.5 m` away** offset opposite seasonal declination) AND **`≥ 5×` panel height (`~2.5–3 m`) downwind** of prevailing wind so neither low-angle shadows nor turbulent Venturi wake perturb the collar or Xu vent. Note that **closed tropical rainforest understory receives only `1–5%` of open-sky sun (`~0.05–0.25 PSH/day`)** and cannot sustain small solar panels — pole-mount in a canopy gap or run periodic battery-swap campaigns.
 
+### 3.4 Outdoor Dry-Ground Mounting (Solar Panel vs. Battery/Controller Box)
+
+![Outdoor dry-ground solar panel and IP65 weatherproof battery enclosure with 5 cm bottom-entry drip loop](docs/images/solar_enclosure_drip_loop.jpg)
+
+No custom shed or carpentry is required, because the solar panel and battery box have different weather ratings:
+
+- **Solar Panel (Weatherproof — Sits Directly in Rain & Sun):** A rigid `20–30 W` monocrystalline panel (tempered glass, anodized aluminum frame, IP54/IP65 rear junction box) is **designed to live outdoors in normal rain, showers, and sun**. Mount it on a simple angled ground stake, aluminum L-bracket, or T-post `15–30 cm` above the ground (prevents mud splash on lower cells), facing the equator at your **latitude angle** (or **`latitude + 15°`** / `55–65°` in snowy climates so snow slides off).
+- **Battery + Charge Controller + Buck Regulators (MUST Be Enclosed):** Neither `Renogy Wanderer 10 A`, `Victron SmartSolar 75/10` (IP43/IP22 terminals), nor battery posts are rainproof. House them inside a **white/light-gray off-the-shelf IP65/NEMA-4X hinged plastic junction box or gasketed battery box** (`~$18–$28`, e.g., `280 × 190 × 130 mm`), **tucked directly underneath the tilted solar panel** (which serves as a free sunshade and rain umbrella!) and elevated `15–25 cm` on pavers or a short stake above puddles/runoff.
+- **4 Mandatory Box-Mounting Details:**
+  1. **Bottom-Entry Cable Glands Only:** Drill PG9/PG11 nylon cable glands **only through the bottom face** of the box and leave a `5 cm` downward drip loop on every wire so rainwater drips off instead of wicking inside.
+  2. **Hydrophobic Breather + Bottom Weep Hole:** Fit a **top-sidewall M12 IP68 `ePTFE` breather plug**, a **`2 mm` stainless-mesh bottom drain hole**, and a `50 g` silica-gel pack to prevent condensation and safely vent trace `H₂` from SLA batteries.
+  3. **Downwind Separation:** Place the panel + shaded box **`≥ 2.0–3.0 m` poleward and downwind** of the flux collar and Xu vent.
+  4. **Conduit Where Wildlife/Rodents Exist:** Slip the `16 AWG` `12 V` cable to the chamber inside inexpensive `1/4"` split corrugated loom.
+
+### 3.5 Weather Limits (Rain, Snow, Cold, Wind, Salt) & Field Maintenance Schedule
+
+- **Rain & Monsoons:** Open `110°` lid lets rain wet the collar soil naturally; reflective dome sheds rain during `8–15 min` closures. Point the `4 mm ID` Xu vent tube downward in an inverted-J drip loop under the dome rim with `100–200 µm` stainless mesh over the tip (blocks both raindrops and spiders).
+- **Snow, Freezing Rain & Sub-Zero Cold (`< 0 °C`):**
+  - **NEVER charge standard `LiFePO₄` below `0 °C`** (causes permanent lithium plating). Below freezing, use **`12 V 18 Ah` AGM SLA** (or a self-heating / low-temp-cutoff `LiFePO₄` pack).
+  - **3-Season Lid Limit:** The `20 kg·cm` servo cannot break through freezing-rain ice welds or `> 5–10 cm` snowpack; the firmware's `4.0 s` stall cutoff and reed switch protect the motor and safely skip cycles until thawed.
+  - Cold solar `V_oc` rises `~0.3%/°C` (`~25.2 V` at `-20 °C`); always use the specified `≥ 50 V` `Pololu #4092` / `Victron 75/10` components.
+- **Wind & Coastal Salt Spray:** Use **316 stainless** hardware and ballast near salt water; keep electronics in the vented enclosure; **never use silicone dielectric grease** anywhere near `TGS2611-E00`.
+
+| Maintenance Interval | Est. Time | Field Checklist |
+| :--- | :---: | :--- |
+| **Every 2–4 Weeks** *(Walk-By Sync)* | **5–10 min** | • Walk-by BLE sync on Android app; check battery %, QA Grade A/B rate, reed-switch errors, and `REJECTED_HUMIDITY_CONFOUND` rate.<br>• Wipe solar panel glass (dust, pollen, bird droppings, salt film).<br>• Brush leaves/mud off EPDM gasket; verify Xu vent mesh is clear of mud/spiders.<br>• Trim any tall grass/weeds growing inside the soil collar (living foliage inside a dark chamber distorts `CO₂` respiration). |
+| **Every 3 Months** *(Quarterly)* | **15–20 min** | • Replace or oven-dry the `50 g` silica-gel pack in the power box; verify `ePTFE` breather and bottom `2 mm` weep hole are unobstructed.<br>• Inspect `DS3218MG` servo horn screws, PTFE hinge bushings, and cable glands.<br>• Check open-air `SCD-41` baseline (`~420–440 ppm`) and `TGS2611-E00` zero-drift trend in CSVs; confirm microSD free space; freshwater-wipe exterior in coastal sites. |
+| **Every 6–12 Months** *(Annual)* | **30–45 min** | • Replace closed-cell EPDM lid gasket if flattened/cracked (`~$3`, strictly silicone-free).<br>• Patch or re-wrap weathered aluminized Mylar foil tape (`albedo > 0.90`).<br>• Battery check: recycle & replace **AGM SLA every 1–2 yr** (hot tropics) / **2–3 yr** (temperate); **`LiFePO₄` lasts 5–8+ yr** if never charged below `0 °C`.<br>• Every **2–3 yr**, replace `TGS2611-E00` in high-VOC environments (charcoal filter saturation) and perform a fresh-air/co-location check on `SCD-41`. |
+
 ---
 
 ## 4. Three-Weekend Bay Area / Alameda Field Validation Protocol
@@ -99,7 +133,7 @@ $$R_{\text{pu,chamber}} = \frac{10\,000}{9} = 1111.\overline{1}\,\Omega \implies
 | :---: | :--- | :---: | :---: | :--- |
 | **1** | **Dry vs. Watered Soil ("Birch Effect")** — Backyard/lawn, 2 collars installed `≥24 h` prior; water Collar B (`1.5 L`) 1–2 h pre-run | **Dry:** `0.5–2.5`<br>**Watered:** `3.0–9.0` | `-1 to +2` *(below TGS2611 MDF)* | $R^2 \ge 0.96$, $|\Delta T| < 1.5^\circ\mathrm{C}$, clean **`2–4×` wet/dry $\text{CO}_2$ jump**, zero false $\text{CH}_4$ positives (`GRADE_A_NEAR_ZERO` on $\text{CH}_4$) |
 | **2** | **Warm Active Compost / Wet Mulch Pile** — 10–12 min closure w/ early-stop enabled | **`10–45`** *(concave HMR curvature)* | **`30–500+`** (`+3–40+ ppm`) | Validates **HMR non-linear curve fit**, early-stop guard, and `TGS2611-E00` $\text{CH}_4$ ramp + $x_{\text{H}_2\text{O}}$ compensation at `>85% RH` |
-| **3** | **Salinity-Methane Contrast (Floating Ring)** — **3A:** High-salinity SF Bay edge (~25–30 ppt, e.g., Crown Beach) vs. **3B:** Freshwater/brackish cove (`<5 ppt`, e.g., Coyote Hills freshwater marsh / Quarry Lakes shallow edge) | **3A:** `-1.0 to +3.0`<br>**3B:** `+1.0 to +8.0` | **3A (Saline):** `1–15` *(sulfate-inhibited!)*<br>**3B (Fresh):** **`50–350+`** | Reproduces classic **sulfate-inhibition salinity gradient** (`3B ≫ 3A`) and cleanly separates live **`EBULLITION_EVENT`** bubble steps from smooth $\text{CO}_2$ |
+| **3** | **Salinity-Methane Contrast (Floating Ring)** — **3A:** High-salinity SF Bay edge (~25–30 ppt, e.g., Crown Beach) vs. **3B:** Freshwater/brackish cove (`<5 ppt`, e.g., Coyote Hills freshwater marsh / Quarry Lakes shallow edge)<br>*(Backyard Permit-Free Option: two outdoor plastic tubs with `10–15 cm` submerged soil+compost equilibrated 2–3 weeks in sun — Tub A rainwater vs. Tub B `25–30 ppt` marine aquarium salt mix w/ natural sulfate!)* | **3A:** `-1.0 to +3.0`<br>**3B:** `+1.0 to +8.0` | **3A (Saline):** `1–15` *(sulfate-inhibited!)*<br>**3B (Fresh):** **`50–350+`** | Reproduces classic **sulfate-inhibition salinity gradient** (`3B ≫ 3A`) and cleanly separates live **`EBULLITION_EVENT`** bubble steps from smooth $\text{CO}_2$ |
 
 > [!IMPORTANT]
 > **Public Park & Wetland Research Permits:** Verify local park and wildlife-agency permit rules (for example, East Bay Regional Park District research permit requirements at Crown Beach, Coyote Hills, or Quarry Lakes) before deploying floating chambers or inserting soil collars on public land. Never cut vegetation, disturb wildlife habitat, or leave unpermitted equipment unattended in protected marshes.
