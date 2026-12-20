@@ -12,6 +12,7 @@
 #include <cstring>
 #include <vector>
 
+#include "gaia_flux/ble_telemetry.hpp"
 #include "gaia_flux/chamber_fsm.hpp"
 #include "gaia_flux/cosore_csv.hpp"
 #include "gaia_flux/flux_physics.hpp"
@@ -296,11 +297,141 @@ static void test_fsm_failsafes_and_fan_acoustic_fallback() {
     assert(!should_enable_quiet_interleave(quiet, 5, quiet, 5));
 }
 
+static void test_ble_50_ext_adv_and_readonly_gatt() {
+    using namespace gaia_flux::ble;
+
+    ChamberConfig cfg{};
+    cfg.volume_m3 = 0.0063;
+    cfg.area_m2 = 0.0314159;
+    cfg.collar_age_hr = 48.0;
+    FluxClosureSummary sum{};
+    sum.closure_dur_s = 540.0;
+    sum.n_fit_samples = 96U;
+    sum.co2_delta_ppm = 142.5;
+    sum.t_delta_c = 0.65;
+    sum.fco2_lin_umol_m2_s = 4.1234;
+    sum.fco2_hmr_umol_m2_s = 4.5678;
+    sum.fco2_r2 = 0.9942;
+    sum.fco2_rmse_ppm = 1.85;
+    sum.fch4_diff_mgc_m2_d = 42.50;
+    sum.fch4_ebull_mgc_m2_d = 128.75;
+    sum.t_mean_c = 19.85;
+    sum.rh_mean_pct = 84.20;
+    sum.p_mean_pa = 101325.0;
+    sum.co2_grade = QaGrade::kGradeA;
+    sum.ch4_grade = QaGrade::kEbullitionEvent;
+    sum.ch4_regime = Ch4Regime::kEbullitive;
+    sum.qa_flags = FLUX_QA_EBULLITION;
+
+    // 1) Official clean build -> encodes exact 80 B frame with real git SHA prefix & SLSA flag
+    const BleFluxAdvFrame off_f = build_adv_frame_from_summary(
+        0xA1B2C3D4U, 42U, 12U, 4U, 1797724800LL, cfg, sum,
+        1U /*wetland*/, 12850U, "official", 0U, "65fe3d7a", "1122334455667788", true, true);
+    uint8_t wire[kAdvFrameBytes]{};
+    assert(encode_ble_flux_adv_frame(off_f, wire, sizeof(wire)) == kAdvFrameBytes);
+
+    BleFluxAdvFrame dec{};
+    assert(decode_ble_flux_adv_frame(wire, sizeof(wire), dec));
+    assert(dec.node_uid == 0xA1B2C3D4U);
+    assert(dec.fw_git_sha32 == 0x65FE3D7AU);
+    assert(dec.fw_app_sha32 == 0x11223344U);
+    assert(dec.latest_cycle_seq == 42U);
+    assert(dec.backlog_count == 12U);
+    assert(dec.raw_l0_chunks == 4U);
+    assert(dec.ts_start_utc == 1797724800LL);
+    assert(dec.fco2_lin_e4 == 41234);
+    assert(dec.fco2_hmr_e4 == 45678);
+    assert(dec.fch4_diff_e2 == 4250);
+    assert(dec.fch4_ebull_e2 == 12875);
+    assert((dec.prov_flags & kProvChannelMask) == kProvChannelOfficial);
+    assert((dec.prov_flags & kProvSlsaRepro) != 0U);
+    assert((dec.qa_flags & FLUX_QA_CUSTOM_FIRMWARE) == 0U);
+
+    // 2) Single-bit corruption MUST fail IEEE CRC-32 check!
+    uint8_t corrupt[kAdvFrameBytes];
+    std::memcpy(corrupt, wire, sizeof(wire));
+    corrupt[40] ^= 0x01U;
+    assert(!decode_ble_flux_adv_frame(corrupt, sizeof(corrupt), dec));
+
+    // 3) Custom / dirty fork MUST redact fw_git_sha32 -> 0 AND force FLUX_QA_CUSTOM_FIRMWARE!
+    const BleFluxAdvFrame custom_f = build_adv_frame_from_summary(
+        0xA1B2C3D4U, 43U, 13U, 4U, 1797726600LL, cfg, sum,
+        0U, 12800U, "official", 1U /*dirty!*/, "deadbeef", "99aabbccddeeff00", true, true);
+    uint8_t custom_wire[kAdvFrameBytes]{};
+    assert(encode_ble_flux_adv_frame(custom_f, custom_wire, sizeof(custom_wire)) == kAdvFrameBytes);
+    BleFluxAdvFrame custom_dec{};
+    assert(decode_ble_flux_adv_frame(custom_wire, sizeof(custom_wire), custom_dec));
+    assert(custom_dec.fw_git_sha32 == 0U);  // Fork SHA redacted!
+    assert(custom_dec.fw_app_sha32 == 0U);  // Custom ELF hash redacted!
+    assert((custom_dec.prov_flags & kProvChannelMask) == kProvChannelCustom);
+    assert((custom_dec.prov_flags & kProvFwDirty) != 0U);
+    assert((custom_dec.qa_flags & FLUX_QA_CUSTOM_FIRMWARE) != 0U);
+
+    // 4) Full 115-byte BLE 5.0 Extended Adv PDU framing check (single unchained AUX_ADV_IND!)
+    uint8_t ext_pdu[kExtAdvPduBytes]{};
+    assert(build_ext_adv_pdu(off_f, ext_pdu, sizeof(ext_pdu)) == kExtAdvPduBytes);
+    assert(ext_pdu[0] == 0x02U && ext_pdu[1] == 0x01U && ext_pdu[2] == 0x06U);
+    assert(ext_pdu[4] == 0x09U && std::memcmp(ext_pdu + 5, "GAIA-FC-C3D4", 12U) == 0);
+    assert(ext_pdu[18] == 0x21U);  // AD Type 0x21 128-bit Service Data
+    assert(decode_ble_flux_adv_frame(ext_pdu + 35, kAdvFrameBytes, dec));
+
+    // 5) 20-byte Legacy BLE 4.2 Beacon check (CRC-16-CCITT)
+    uint8_t leg[kLegacyBeaconBytes]{};
+    assert(encode_ble_legacy_beacon(off_f, leg, sizeof(leg)) == kLegacyBeaconBytes);
+    BleLegacyBeacon ldec{};
+    assert(decode_ble_legacy_beacon(leg, sizeof(leg), ldec));
+    assert(ldec.node_uid == 0xA1B2C3D4U && ldec.latest_cycle_seq == 42U && ldec.fco2_lin_e2 == 412);
+    leg[10] ^= 0x80U;
+    assert(!decode_ble_legacy_beacon(leg, sizeof(leg), ldec));
+
+    // 6) Read-Only 48-Closure Summary Ring & Level-0 Raw Chunk Store + OOB Slice Guard
+    SummaryRingStore ring;
+    for (uint32_t s = 1U; s <= 10U; ++s) {
+        BleFluxAdvFrame rf = off_f;
+        rf.latest_cycle_seq = s;
+        ring.push(rf);
+    }
+    assert(ring.count() == 10U && ring.active_page_count() == 2U);
+    uint8_t p0[kSummaryPageMaxBytes]{};
+    const std::size_t p0_len = ring.encode_page(0U, p0, sizeof(p0));
+    assert(p0_len == 6U * kAdvFrameBytes + 4U);
+    assert(crc32_ieee(p0, 6U * kAdvFrameBytes) == get_u32_le(p0 + 6U * kAdvFrameBytes));
+    assert(decode_ble_flux_adv_frame(p0, kAdvFrameBytes, dec) && dec.latest_cycle_seq == 10U);  // newest first!
+
+    std::vector<FluxSample> raw(100);
+    for (std::size_t i = 0; i < raw.size(); ++i) {
+        raw[i].t_s = 5.0 * static_cast<double>(i);
+        raw[i].co2_wet_ppm = 420.0 + 1.5 * static_cast<double>(i);
+        raw[i].temp_c = 20.1;
+        raw[i].rh_pct = 82.0;
+        raw[i].press_pa = 101325.0;
+        raw[i].tgs_v0_v = 0.625;
+        raw[i].tgs_v1_v = 2.500;
+        raw[i].lid_closed = true;
+        raw[i].ch4_valid = true;
+    }
+    RawL0ChunkStore raw_store;
+    raw_store.capture(42U, raw.data(), raw.size());
+    assert(raw_store.chunk_count() == 4U);  // ceil(100 / 31) = 4 chunks <= 508 B each
+    std::size_t c0_len = 0U;
+    const uint8_t* c0 = raw_store.chunk_data(0U, c0_len);
+    assert(c0 != nullptr && c0_len == kRawL0ChunkMaxBytes);
+    assert(get_u32_le(c0) == 42U && c0[4] == 0U && c0[5] == 4U);
+    assert(crc32_ieee(c0, c0_len - 4U) == get_u32_le(c0 + c0_len - 4U));
+
+    // Red Team Mandatory OOB ATT_READ_BLOB_REQ Slice Guard
+    uint8_t slice[64]{};
+    assert(copy_readonly_gatt_slice(c0, c0_len, static_cast<uint16_t>(c0_len), slice, sizeof(slice)) == 0U);
+    assert(copy_readonly_gatt_slice(c0, c0_len, 65000U, slice, sizeof(slice)) == 0U);
+    assert(copy_readonly_gatt_slice(c0, c0_len, static_cast<uint16_t>(c0_len - 10U), slice, sizeof(slice)) == 10U);
+}
+
 int main() {
     test_ols_drift_cancellation_and_wpl_physics();
     test_clean_soil_co2_and_hmr_saturation();
     test_ebullition_partition_and_near_zero_and_confound();
     test_fsm_failsafes_and_fan_acoustic_fallback();
+    test_ble_50_ext_adv_and_readonly_gatt();
     std::printf("ALL GAIA FLUX CHAMBER v1 NATIVE C++17 TESTS PASSED!\n");
     return 0;
 }

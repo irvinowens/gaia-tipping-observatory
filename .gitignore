@@ -20,3 +20,10 @@ data_cache/gaia_ops_dashboard.html
 
 # Lean 4 build & Mathlib cache (reproducible via `lake exe cache get && lake build`)
 formal_verification/.lake/
+
+# Android Gradle build outputs & local SDK pointer
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/

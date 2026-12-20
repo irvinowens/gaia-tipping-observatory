@@ -49,12 +49,14 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "gaia_flux/ble_telemetry.hpp"
 #include "gaia_flux/chamber_fsm.hpp"
 #include "gaia_flux/cosore_csv.hpp"
 #include "gaia_flux/flux_physics.hpp"
 #include "gaia_flux/flux_regression.hpp"
 #include "gaia_flux/sensirion_crc.hpp"
 #include "gaia_flux/tls_roots.hpp"
+#include "ble_flux_service.hpp"
 #include "hal_chamber_board.hpp"
 
 #ifndef GAIA_FW_VERSION
@@ -108,6 +110,9 @@ struct PersistentConfig {
     char sync_url[128];
     uint32_t closure_seq;
     bool quiet_interleave_mode;
+    uint32_t node_uid;
+    uint8_t ble_rand_addr[6];
+    bool ble_enabled;
 };
 
 struct Bmp390Calib {
@@ -129,6 +134,7 @@ TwoWire* g_wire = nullptr;
 Preferences g_prefs;
 PersistentConfig g_pcfg{};
 gaia_flux::ChamberFsm g_fsm;
+gaia_flux::ble_hal::BleFluxService g_ble;
 
 bool g_lfs_ok = false;
 bool g_sd_ok = false;
@@ -632,6 +638,20 @@ void load_config() {
     copy_cstr_bounded(g_pcfg.sync_url, sizeof(g_pcfg.sync_url), g_prefs.getString("sync_url", "").c_str());
     g_pcfg.closure_seq           = g_prefs.getUInt("seq", 0U);
     g_pcfg.quiet_interleave_mode = g_prefs.getBool("quiet_mode", false);
+    g_pcfg.ble_enabled           = g_prefs.getBool("ble_on", true);
+    g_pcfg.node_uid              = g_prefs.getUInt("node_uid", 0U);
+    if (g_pcfg.node_uid == 0U) {
+        g_pcfg.node_uid = esp_random();
+        if (g_pcfg.node_uid == 0U) g_pcfg.node_uid = 0x6A1A0001U;
+        g_prefs.putUInt("node_uid", g_pcfg.node_uid);
+    }
+    if (g_prefs.getBytesLength("ble_addr") == 6U) {
+        g_prefs.getBytes("ble_addr", g_pcfg.ble_rand_addr, 6U);
+    } else {
+        esp_fill_random(g_pcfg.ble_rand_addr, 6U);
+        g_pcfg.ble_rand_addr[0] |= 0xC0U;  // BLE Static Random Address MSB=11
+        g_prefs.putBytes("ble_addr", g_pcfg.ble_rand_addr, 6U);
+    }
 }
 
 void get_app_elf_sha256_hex16(char out[17]) {
@@ -730,8 +750,9 @@ void persist_closure_files(const gaia_flux::ChamberConfig& ccfg, const gaia_flux
         }
     }
 
-    // 3) Optional strict TLS 1.3 summary sync (requires safe HTTPS URL, >= 48 KB heap, and valid UTC time!)
+    // 3) Optional strict TLS 1.3 summary sync (pause BLE for clean 2.4 GHz coexistence + heap headroom)
     if (g_pcfg.wifi_ssid[0] != '\0' && is_safe_https_url(g_pcfg.sync_url) && ESP.getFreeHeap() >= 48000U) {
+        g_ble.pause_radio();
         WiFi.mode(WIFI_STA);
         WiFi.begin(g_pcfg.wifi_ssid, g_pcfg.wifi_pass);
         const uint64_t t0 = uptime_us();
@@ -775,6 +796,27 @@ void persist_closure_files(const gaia_flux::ChamberConfig& ccfg, const gaia_flux
         WiFi.mode(WIFI_OFF);
     }
 
+    // 4) Publish zero-PII 80-byte BLE 5.0 Extended Adv frame + Read-Only GATT summary/Level-0 snapshots
+    const uint8_t ch_mode = (std::strcmp(g_pcfg.mode_str, "floating_water") == 0) ? 1U : 0U;
+    const gaia_flux::ble::BleFluxAdvFrame adv_frame = gaia_flux::ble::build_adv_frame_from_summary(
+        g_pcfg.node_uid,
+        g_pcfg.closure_seq,
+        0U,  // updated inside publish_closure()
+        0U,
+        g_closure_start_epoch,
+        ccfg,
+        sum,
+        ch_mode,
+        0U,  // vbat_mv optional ADC hook
+        GAIA_FW_CHANNEL,
+        static_cast<uint8_t>(GAIA_FW_DIRTY),
+        GAIA_PUBLIC_GIT_SHA,
+        app_sha16,
+        g_sd_ok,
+        g_has_ds3231 && (g_closure_start_epoch >= kMinValidUtcEpoch));
+    g_ble.publish_closure(adv_frame, g_closure_buf.data(), g_closure_count, GAIA_FW_VERSION);
+    if (g_pcfg.ble_enabled) g_ble.resume_radio();
+
     ++g_pcfg.closure_seq;
     g_prefs.putUInt("seq", g_pcfg.closure_seq);
 }
@@ -803,14 +845,25 @@ void handle_serial_cli() {
                 char app_sha16[17];
                 get_app_elf_sha256_hex16(app_sha16);
                 Serial.printf(
-                    "GAIA-FLUX v%s (%s) channel=%s dirty=%d app_sha=%s tag=%s site=%s ch=%s utc=%s scd41=%d sht45=%d baro=%d ds3231=%d ads1115=%d sd=%d reed=%d state=%u seq=%lu quiet=%d\n",
+                    "GAIA-FLUX v%s (%s) channel=%s dirty=%d app_sha=%s tag=%s site=%s ch=%s utc=%s scd41=%d sht45=%d baro=%d ds3231=%d ads1115=%d sd=%d reed=%d state=%u seq=%lu quiet=%d ble=%d\n",
                     GAIA_FW_VERSION, GAIA_GIT_SHA, GAIA_FW_CHANNEL, GAIA_FW_DIRTY, app_sha16, GAIA_DEFAULT_GROUPTAG,
                     g_pcfg.site_id, g_pcfg.chamber_id, iso,
                     g_scd41_verified ? 1 : 0, g_sht45_verified ? 1 : 0, static_cast<int>(g_baro_type),
                     g_has_ds3231 ? 1 : 0, (g_has_ads1115 && !g_ads1115_counterfeit) ? 1 : 0,
                     g_sd_ok ? 1 : 0, gaia_flux::hal::is_lid_sealed(g_board) ? 1 : 0,
                     static_cast<unsigned>(g_fsm.state()), static_cast<unsigned long>(g_pcfg.closure_seq),
-                    g_pcfg.quiet_interleave_mode ? 1 : 0);
+                    g_pcfg.quiet_interleave_mode ? 1 : 0, g_pcfg.ble_enabled ? 1 : 0);
+            } else if (std::strcmp(buf, "SET_BLE ON") == 0) {
+                g_pcfg.ble_enabled = true;
+                g_prefs.putBool("ble_on", true);
+                g_ble.begin(g_pcfg.node_uid, g_pcfg.ble_rand_addr, true);
+                g_ble.resume_radio();
+                Serial.println("SET_BLE ON ok (read-only BLE 5.0 Extended Adv enabled)");
+            } else if (std::strcmp(buf, "SET_BLE OFF") == 0) {
+                g_pcfg.ble_enabled = false;
+                g_prefs.putBool("ble_on", false);
+                g_ble.pause_radio();
+                Serial.println("SET_BLE OFF ok (RF-silent mode)");
             } else if (std::strcmp(buf, "FANTEST") == 0) {
                 run_fan_acoustic_selftest();
             } else if (std::strcmp(buf, "TEST_CLOSE") == 0) {
@@ -1052,12 +1105,21 @@ void setup() {
     gaia_flux::hal::servo_move_pulse_us(g_board, kServoOpenPulseUs);
     delay(1800);
     gaia_flux::hal::servo_safe_power_off(g_board);
-    Serial.println("[GAIA-FLUX] Init complete. Type STATUS, FANTEST, TEST_CLOSE, TEST_OPEN, or SET_TIME <epoch>.");
+
+    // Initialize Read-Only BLE 5.0 Extended Advertising + Legacy Fallback (if enabled in NVS)
+    if (g_pcfg.ble_enabled) {
+        if (g_ble.begin(g_pcfg.node_uid, g_pcfg.ble_rand_addr, true)) {
+            Serial.printf("[GAIA-FLUX] BLE 5.0 Read-Only ExtAdv active (uid=0x%08lX)\n",
+                          static_cast<unsigned long>(g_pcfg.node_uid));
+        }
+    }
+    Serial.println("[GAIA-FLUX] Init complete. Type STATUS, FANTEST, TEST_CLOSE, TEST_OPEN, SET_BLE ON|OFF, or SET_TIME <epoch>.");
 }
 
 void loop() {
     esp_task_wdt_reset();
     handle_serial_cli();
+    g_ble.poll_timeout();
 
     const uint64_t now_us = uptime_us();
     const uint64_t now_s  = now_us / 1000000ULL;
@@ -1077,6 +1139,12 @@ void loop() {
     in.baseline_temp_c   = g_baseline_temp_c;
 
     const gaia_flux::FsmOutputs out = g_fsm.tick(in);
+    // Red Team + EE RF-Silence Guard: pause BLE during servo inrush or active sensor sampling!
+    if (out.servo_mosfet_on || out.sample_sensors) {
+        g_ble.pause_radio();
+    } else if (g_pcfg.ble_enabled && g_fsm.state() == gaia_flux::ChamberState::kIdleOpen) {
+        g_ble.resume_radio();
+    }
     apply_fsm_outputs(out);
 
     // Start sampling across BOTH kDeadband and kMeasuring so t_s = 0 is lid-closed (no double deadband!)

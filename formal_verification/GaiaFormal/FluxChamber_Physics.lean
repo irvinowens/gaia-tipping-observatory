@@ -410,6 +410,42 @@ theorem solar_offgrid_and_global_south_battery_bounds :
     10 < lfp12_ch4_days := by
   norm_num
 
+/-- Theorem F7.3: BLE 5.0 Extended Advertising + Legacy Fallback RF duty-cycle and daily
+energy bounds at `V = 3.3 V` and conservative peak active current `I_act = 150 mA` (`0.15 A`):
+- Dual 1M PHY (`t_on = 6 ms`, `T_adv = 4000 ms`): `I_avg = 0.225 mA`, `E_RF = 0.01782 Wh/d`
+  (`< 1%` of `1.79 Wh/d` CO₂-only chamber load and `< 0.1%` of `19.16 Wh/d` CO₂+CH₄ load),
+- Eco Dual 1M PHY (`t_on = 6 ms`, `T_adv = 5000 ms`): `E_RF = 0.014256 Wh/d < 0.80%` of CO₂-only,
+- Long-range Coded PHY S=8 + Legacy 1M (`t_on = 14 ms`, `T_adv = 5000 ms`):
+  `E_RF = 0.033264 Wh/d < 2%` of CO₂-only.
+Note: isolates active RF TX bursts; silicon light-sleep retention (~0.5–1.0 mA) is disclosed separately. -/
+theorem ble_ext_adv_duty_cycle_and_energy_bounds :
+    let v : ℝ := 33 / 10
+    let i_act : ℝ := 15 / 100
+    let e_1m_4s : ℝ := 24 * v * i_act * ((6 / 1000) / 4)
+    let e_1m_5s : ℝ := 24 * v * i_act * ((6 / 1000) / 5)
+    let e_coded_5s : ℝ := 24 * v * i_act * ((14 / 1000) / 5)
+    let co2_base : ℝ := 179 / 100
+    let ch4_base : ℝ := 1916 / 100
+    e_1m_4s = 1782 / 100000 ∧
+    e_1m_4s < (1 / 100) * co2_base ∧
+    e_1m_4s < (1 / 1000) * ch4_base ∧
+    e_1m_5s = 14256 / 1000000 ∧
+    e_1m_5s < (8 / 1000) * co2_base ∧
+    e_coded_5s = 33264 / 1000000 ∧
+    e_coded_5s < (2 / 100) * co2_base := by
+  norm_num
+
+/-- Theorem F7.4: For any positive voltage `V`, active RF current `I_act`, and airtime `t_on`,
+increasing the BLE advertising interval (`0 < T₁ < T₂`) strictly lowers daily RF energy. -/
+theorem ble_rf_energy_strictly_decreasing_in_interval
+    (v i_act t_on T₁ T₂ : ℝ)
+    (hv : 0 < v) (hi : 0 < i_act) (ht : 0 < t_on)
+    (hT1 : 0 < T₁) (hT : T₁ < T₂) :
+    24 * v * i_act * (t_on / T₂) < 24 * v * i_act * (t_on / T₁) := by
+  have hpref : 0 < 24 * v * i_act := by positivity
+  have hdiv : t_on / T₂ < t_on / T₁ := div_lt_div_of_pos_left ht hT1 hT
+  exact mul_lt_mul_of_pos_left hdiv hpref
+
 end
 
 end GaiaFormal.FluxChamber
