@@ -354,6 +354,39 @@ theorem chamber_i2c_n9_and_autonomy_bounds :
     11 < full_ch4_days := by
   norm_num
 
+/-- Theorem F7.2: Global South & temperate solar sizing with conservative `0.65` end-to-end
+derating (heat + dust + controller + battery round-trip loss) and `2.5 mA @ 12 V` (`0.72 Wh/d`)
+low-quiescent solar controller draw vs. `25 mA` (`7.2 Wh/d`) backlit-LCD PWM waste; plus
+50%-DoD locally sourceable AGM SLA (`7 Ah`, `12 Ah`) and 80%-DoD 4S LiFePO₄ autonomy bounds. -/
+theorem solar_offgrid_and_global_south_battery_bounds :
+    let e_ctrl : ℝ := (25 / 10000) * 12 * 24        -- 0.72 Wh/d (2.5 mA CN3722/MPPT board)
+    let e_bad_pwm : ℝ := (25 / 1000) * 12 * 24      -- 7.20 Wh/d (25 mA backlit-LCD PWM trap)
+    let e_co2_tot : ℝ := 296 / 100 + e_ctrl         -- 3.68 Wh/d
+    let e_ch4_tot : ℝ := 111 / 10 + e_ctrl          -- 11.82 Wh/d
+    let derate : ℝ := 65 / 100
+    let harv_10w_tropics : ℝ := 10 * 3 * derate     -- 19.50 Wh/d (3.0 PSH rainy tropics)
+    let harv_10w_canopy : ℝ := 10 * (3 / 2) * derate -- 9.75 Wh/d (1.5 PSH forest/monsoon)
+    let harv_20w_tropics : ℝ := 20 * 3 * derate     -- 39.00 Wh/d (3.0 PSH rainy tropics)
+    let harv_20w_overcast : ℝ := 20 * 1 * derate    -- 13.00 Wh/d (1.0 PSH heavy overcast)
+    let harv_30w_highlat : ℝ := 30 * (3 / 2) * derate -- 29.25 Wh/d (1.5 PSH sub-Arctic)
+    let sla7_co2_days : ℝ := (12 * 7 * (1 / 2)) / e_co2_tot
+    let sla7_ch4_days : ℝ := (12 * 7 * (1 / 2)) / e_ch4_tot
+    let sla12_ch4_days : ℝ := (12 * 12 * (1 / 2)) / e_ch4_tot
+    let lfp6_co2_days : ℝ := ((128 / 10) * 6 * (8 / 10)) / e_co2_tot
+    let lfp12_ch4_days : ℝ := ((128 / 10) * 12 * (8 / 10)) / e_ch4_tot
+    e_bad_pwm > 2 * (296 / 100) ∧
+    harv_10w_tropics > 5 * e_co2_tot ∧
+    harv_10w_canopy > (26 / 10) * e_co2_tot ∧
+    harv_20w_tropics > (32 / 10) * e_ch4_tot ∧
+    harv_20w_overcast > e_ch4_tot ∧
+    harv_30w_highlat > (24 / 10) * e_ch4_tot ∧
+    11 < sla7_co2_days ∧
+    (35 / 10) < sla7_ch4_days ∧
+    6 < sla12_ch4_days ∧
+    16 < lfp6_co2_days ∧
+    10 < lfp12_ch4_days := by
+  norm_num
+
 end
 
 end GaiaFormal.FluxChamber
