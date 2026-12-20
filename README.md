@@ -11,9 +11,10 @@ An open, continuously audited scientific workbench combining:
 4. **Two Open Scientific Pre-Prints** (`papers/`):
    - **Paper I:** [`papers/paper1_gaia_hsmc.md`](papers/paper1_gaia_hsmc.md) — Math, data provenance, and 189-trial blind-prior benchmarks behind GAIA-HSMC v2.0.
    - **Paper II:** [`papers/paper2_biosphere_habitability.md`](papers/paper2_biosphere_habitability.md) — Math, empirical anchors, and counterfactual ablations behind GAIA-BSHP v1.1.
-5. **Lean 4.14.0 + Mathlib Formal Verification** (`formal_verification/`): **74 machine-checked theorems** (`Paper1_HSMC.lean` [26], `Paper1_AtmosphereDispersion.lean` [14], `Paper2_BSHP.lean` [11], `Sensor_Physics_And_Cost.lean` [23]) verifying the core real-valued mathematical derivations, conservation laws, stability conditions, probabilistic bounds, sensor physics, electrical safety, privacy grid, and cloud cost scaling with zero `sorry`s and zero non-standard axioms.
-6. **GAIA Open GHG Ground Node v1** ([`hardware/gaia-node-v1/`](hardware/gaia-node-v1/)): An inexpensive (~\$89 electronics, 100% solderless Tier-1 core; ~\$55–\$65 global budget build), globally sourceable outdoor $\text{CO}_2$ (+ optional Tier-2 $\text{CH}_4$ plume) monitoring node with parametric 3D-printable Stevenson radiation shield, reproducible SLSA Level 3 attested ESP32-S3/C3 firmware, zero-CDN browser verifier & USB Web Serial provisioner, and real-time public-domain sync to `openSenseMap.org` (`PDDL-1.0`, `grouptag=gaia-ghg-v1`).
-7. **Open Data & Licensing Ledger:** [`backend/data/DATA_LICENSES.md`](backend/data/DATA_LICENSES.md)
+5. **Lean 4.14.0 + Mathlib Formal Verification** (`formal_verification/`): **86 machine-checked theorems** (`Paper1_HSMC.lean` [26], `Paper1_AtmosphereDispersion.lean` [14], `Paper2_BSHP.lean` [11], `Sensor_Physics_And_Cost.lean` [23], `FluxChamber_Physics.lean` [12]) verifying the core real-valued mathematical derivations, conservation laws, stability conditions, probabilistic bounds, sensor & closed-chamber flux physics, electrical safety, privacy grid, and cloud cost scaling with zero `sorry`s and zero non-standard axioms.
+6. **GAIA Open Flux Chamber v1 — Recommended Scientific Instrument** ([`hardware/gaia-flux-chamber-v1/`](hardware/gaia-flux-chamber-v1/)): An automated ~\$148–\$190 Bastviken closed soil & floating-wetland $\text{CO}_2$ / $\text{CH}_4$ flux chamber designed as a low-cost, high-spatial-replication complement to \$15k–\$25k commercial laser analyzers—featuring zero-silicone EPDM sealing, Xu et al. (2006) pressure equilibration, Pololu `#2808` high-side servo switching (`0 mA` hold), offline `DS3231` + MicroSD COSORE/BAWLD-CH4 CSV logging, WPL dry-air + 3-point HMR + local-lag ebullition partitioning, and SLSA Level 3 reproducible ESP32-S3 firmware.
+7. **GAIA Open GHG Ground Node v1 — Educational / Local-Plume Reference** ([`hardware/gaia-node-v1/`](hardware/gaia-node-v1/)): An inexpensive (~\$89 electronics, 100% solderless Tier-1 core; ~\$55–\$65 global budget build) outdoor ambient $\text{CO}_2$ (+ optional Tier-2 $\text{CH}_4$ plume) node with parametric 3D-printable Stevenson shield, SLSA Level 3 reproducible firmware, and public-domain `openSenseMap.org` sync (`PDDL-1.0`). *(See its candid scientific scope notice explaining why closed flux chambers are required for ecosystem carbon budgets.)*
+8. **Open Data & Licensing Ledger:** [`backend/data/DATA_LICENSES.md`](backend/data/DATA_LICENSES.md)
 
 ---
 
@@ -39,6 +40,9 @@ node --test cloud-app/security.test.js
 g++ -std=c++17 -Wall -Wextra -Werror -Werror=date-time -O2 -fsanitize=address,undefined \
   -Ihardware/gaia-node-v1/firmware/include hardware/gaia-node-v1/firmware/test/native/test_gaia_node.cpp \
   -o /tmp/test_gaia_node && /tmp/test_gaia_node
+g++ -std=c++17 -Wall -Wextra -Werror -Werror=date-time -O2 -fsanitize=address,undefined \
+  -Ihardware/gaia-flux-chamber-v1/firmware/include hardware/gaia-flux-chamber-v1/firmware/test/native/test_flux_chamber.cpp \
+  -o /tmp/test_flux_chamber && /tmp/test_flux_chamber
 bash .agents/skills/lean-math-verification/scripts/verify_lean.sh formal_verification
 python -m backend.engine.pipeline
 python -m backend.benchmarks.validate
@@ -49,7 +53,7 @@ python -m backend.engine.habitability
 
 ## License & Copyright
 
-Code and ESP32 firmware are released under the [MIT License](LICENSE); open hardware schematics/CAD/BOM (`hardware/gaia-node-v1/`) are dual-licensed `CERN-OHL-P-2.0 OR MIT`; scientific pre-prints (`papers/`), hardware docs, and quarterly dispatches are licensed under `CC-BY-4.0`. Observational datasets remain subject to their original open licenses documented in [`backend/data/DATA_LICENSES.md`](backend/data/DATA_LICENSES.md).
+Code and ESP32 firmware are released under the [MIT License](LICENSE); open hardware schematics/CAD/BOM (`hardware/`) are dual-licensed `CERN-OHL-P-2.0 OR MIT`; scientific pre-prints (`papers/`), hardware docs, and quarterly dispatches are licensed under `CC-BY-4.0`. Observational datasets remain subject to their original open licenses documented in [`backend/data/DATA_LICENSES.md`](backend/data/DATA_LICENSES.md).
 
 Copyright © 2027 Irvin Owens Jr. The views and opinions expressed on this site and repository are solely those of Irvin Owens Jr. and do not represent the views, policies, or positions of his employer.
 

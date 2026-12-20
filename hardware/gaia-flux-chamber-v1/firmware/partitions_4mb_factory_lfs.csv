@@ -1,0 +1,7 @@
+# Name,   Type, SubType, Offset,   Size,     Flags
+# GAIA Open Flux Chamber v1 — Immutable 4 MB Partition Table (Zero Remote OTA Slot)
+# Updates happen strictly via physical USB Web Serial; MicroSD is primary storage
+# and LittleFS ("littlefs") provides a 72-hour brownout-safe backup ring.
+nvs,      data, nvs,     0x009000, 0x007000,
+factory,  app,  factory, 0x010000, 0x200000,
+littlefs, data, spiffs,  0x210000, 0x1F0000,

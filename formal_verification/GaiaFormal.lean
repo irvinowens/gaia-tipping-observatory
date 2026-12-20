@@ -2,4 +2,5 @@ import GaiaFormal.Paper1_HSMC
 import GaiaFormal.Paper1_AtmosphereDispersion
 import GaiaFormal.Paper2_BSHP
 import GaiaFormal.Sensor_Physics_And_Cost
+import GaiaFormal.FluxChamber_Physics
 

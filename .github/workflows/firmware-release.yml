@@ -21,6 +21,7 @@ on:
   pull_request:
     paths:
       - 'hardware/gaia-node-v1/**'
+      - 'hardware/gaia-flux-chamber-v1/**'
       - '.github/workflows/firmware-release.yml'
   workflow_dispatch:
 
@@ -39,29 +40,38 @@ jobs:
       - name: Security Static Gate (ban setInsecure, __DATE__/__TIME__, remote OTA)
         run: |
           set -euo pipefail
-          FW_DIR="hardware/gaia-node-v1/firmware"
-          if grep -rnE "setInsecure\s*\(" "$FW_DIR/src" "$FW_DIR/include"; then
-            echo "FAIL: WiFiClientSecure::setInsecure() is strictly forbidden!"
-            exit 1
-          fi
-          if grep -rnE "__DATE__|__TIME__|__TIMESTAMP__" "$FW_DIR/src" "$FW_DIR/include"; then
-            echo "FAIL: Non-deterministic date/time macros are strictly forbidden!"
-            exit 1
-          fi
-          if grep -rnE "ArduinoOTA|HTTPUpdate|esp_https_ota" "$FW_DIR/src" "$FW_DIR/include"; then
-            echo "FAIL: Remote OTA libraries must remain compiled out in v1!"
-            exit 1
-          fi
-          echo "PASS: All static firmware security gates clean."
+          for FW_DIR in "hardware/gaia-node-v1/firmware" "hardware/gaia-flux-chamber-v1/firmware"; do
+            if grep -rnE "setInsecure\s*\(" "$FW_DIR/src" "$FW_DIR/include"; then
+              echo "FAIL ($FW_DIR): WiFiClientSecure::setInsecure() is strictly forbidden!"
+              exit 1
+            fi
+            if grep -rnE "__DATE__|__TIME__|__TIMESTAMP__" "$FW_DIR/src" "$FW_DIR/include"; then
+              echo "FAIL ($FW_DIR): Non-deterministic date/time macros are strictly forbidden!"
+              exit 1
+            fi
+            if grep -rnE "ArduinoOTA|HTTPUpdate|esp_https_ota" "$FW_DIR/src" "$FW_DIR/include"; then
+              echo "FAIL ($FW_DIR): Remote OTA libraries must remain compiled out in v1!"
+              exit 1
+            fi
+          done
+          echo "PASS: All static firmware security gates clean (Node v1 + Flux Chamber v1)."
 
       - name: Run Native C++17 Host Unit Tests (ASan + UBSan + -Werror=date-time)
         run: |
+          set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -Werror -Werror=date-time -O2 \
             -fsanitize=address,undefined \
             -Ihardware/gaia-node-v1/firmware/include \
             hardware/gaia-node-v1/firmware/test/native/test_gaia_node.cpp \
             -o /tmp/test_gaia_node
           /tmp/test_gaia_node
+
+          g++ -std=c++17 -Wall -Wextra -Werror -Werror=date-time -O2 \
+            -fsanitize=address,undefined \
+            -Ihardware/gaia-flux-chamber-v1/firmware/include \
+            hardware/gaia-flux-chamber-v1/firmware/test/native/test_flux_chamber.cpp \
+            -o /tmp/test_flux_chamber
+          /tmp/test_flux_chamber
 
       - name: Reproducible Build + Double-Build Bit-Equality Gate
         run: |
@@ -138,10 +148,83 @@ jobs:
           # Cover BOTH factory binaries and board manifests in SHA256SUMS.txt
           (cd dist-release && sha256sum gaia-node-*-factory.bin manifests/manifest-*.json > SHA256SUMS.txt)
 
+      - name: Reproducible Build + Double-Build Bit-Equality Gate (GAIA Open Flux Chamber v1)
+        run: |
+          set -euo pipefail
+          FW_VER="${GITHUB_REF_NAME#sensor-v}"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then FW_VER="1.0.0-ci"; fi
+          GIT_SHA="$(git rev-parse --short=12 HEAD)"
+          EPOCH="$(git log -1 --pretty=%ct)"
+
+          mkdir -p /tmp/flux-build-a /tmp/flux-build-b dist-release/manifests
+          docker build \
+            -f hardware/gaia-flux-chamber-v1/firmware/Dockerfile.repro \
+            --build-arg "GAIA_FW_VERSION=$FW_VER" \
+            --build-arg "GAIA_GIT_SHA=$GIT_SHA" \
+            --build-arg "SOURCE_DATE_EPOCH=$EPOCH" \
+            -t gaia-flux-chamber-repro hardware/gaia-flux-chamber-v1/firmware
+
+          FLUX_BOARDS=(
+            "adafruit_qtpy_esp32s3_nopsram:ESP32-S3"
+            "adafruit_feather_esp32s3_nopsram:ESP32-S3"
+            "esp32-s3-devkitc-1:ESP32-S3"
+          )
+
+          # Build A (all 3 flux chamber ESP32-S3 targets)
+          docker run --rm \
+            -e "GAIA_FW_VERSION=$FW_VER" -e "GAIA_GIT_SHA=$GIT_SHA" -e "SOURCE_DATE_EPOCH=$EPOCH" \
+            -v /tmp/flux-build-a:/out --entrypoint /bin/bash gaia-flux-chamber-repro \
+            -c "pio run && cp dist/gaia-flux-chamber-*-factory.bin /out/"
+
+          # Build B (primary target later timestamp -> prove bit-for-bit equality)
+          sleep 2
+          docker run --rm \
+            -e "GAIA_FW_VERSION=$FW_VER" -e "GAIA_GIT_SHA=$GIT_SHA" -e "SOURCE_DATE_EPOCH=$EPOCH" \
+            -v /tmp/flux-build-b:/out --entrypoint /bin/bash gaia-flux-chamber-repro \
+            -c "pio run -e adafruit_qtpy_esp32s3_nopsram && cp dist/gaia-flux-chamber-adafruit_qtpy_esp32s3_nopsram-factory.bin /out/"
+
+          cmp -s \
+            /tmp/flux-build-a/gaia-flux-chamber-adafruit_qtpy_esp32s3_nopsram-factory.bin \
+            /tmp/flux-build-b/gaia-flux-chamber-adafruit_qtpy_esp32s3_nopsram-factory.bin || {
+              echo "FAIL: Flux chamber double-build reproducibility check FAILED!"
+              exit 1
+            }
+          echo "PASS: Flux chamber double-build bit-for-bit reproducibility VERIFIED!"
+
+          cp /tmp/flux-build-a/gaia-flux-chamber-*-factory.bin dist-release/
+
+          for entry in "${FLUX_BOARDS[@]}"; do
+            env_name="${entry%%:*}"
+            chip="${entry##*:}"
+            bin_name="gaia-flux-chamber-${env_name}-factory.bin"
+            sha="$(sha256sum "dist-release/${bin_name}" | awk '{print $1}')"
+            cat > "dist-release/manifests/manifest-flux-${env_name}.json" <<EOF
+          {
+            "name": "GAIA Open Flux Chamber v1 (${env_name})",
+            "version": "${FW_VER}",
+            "git_sha": "${GIT_SHA}",
+            "source_date_epoch": ${EPOCH},
+            "sha256": "${sha}",
+            "new_install_prompt_erase": true,
+            "builds": [
+              {
+                "chipFamily": "${chip}",
+                "parts": [
+                  { "path": "../${bin_name}", "offset": 0 }
+                ]
+              }
+            ]
+          }
+          EOF
+          done
+
+          # Regenerate unified SHA256SUMS.txt covering Node v1 + Flux Chamber v1 binaries and manifests
+          (cd dist-release && sha256sum gaia-node-*-factory.bin gaia-flux-chamber-*-factory.bin manifests/manifest-*.json > SHA256SUMS.txt)
+
       - name: Upload Reproducible Build Artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: gaia-node-v1-dist
+          name: gaia-hardware-v1-dist
           path: dist-release/
           retention-days: 7
           if-no-files-found: error
@@ -158,7 +241,7 @@ jobs:
       - name: Download Verified Build Artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: gaia-node-v1-dist
+          name: gaia-hardware-v1-dist
           path: dist-release
 
       - name: Verify SHA256SUMS Integrity Before Attestation
@@ -170,6 +253,7 @@ jobs:
         with:
           subject-path: |
             dist-release/gaia-node-*-factory.bin
+            dist-release/gaia-flux-chamber-*-factory.bin
             dist-release/manifests/manifest-*.json
             dist-release/SHA256SUMS.txt
 
@@ -179,7 +263,8 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             dist-release/gaia-node-*-factory.bin \
+            dist-release/gaia-flux-chamber-*-factory.bin \
             dist-release/manifests/manifest-*.json \
             dist-release/SHA256SUMS.txt \
-            --title "GAIA Open GHG Ground Node ${GITHUB_REF_NAME}" \
-            --notes "Reproducibly built & SLSA Level 3 attested firmware binaries and manifests. Verify independently with \`./hardware/gaia-node-v1/firmware/verify_binary.sh\` or \`gh attestation verify\`."
+            --title "GAIA Open Hardware Firmware ${GITHUB_REF_NAME}" \
+            --notes "Reproducibly built & SLSA Level 3 attested firmware binaries and manifests for GAIA Open GHG Ground Node v1 and GAIA Open Flux Chamber v1. Verify independently with \`verify_binary.sh\` or \`gh attestation verify\`."

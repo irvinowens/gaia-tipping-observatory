@@ -3,10 +3,10 @@
 **An open-source, globally sourceable, <\$100 outdoor greenhouse-gas ground monitoring node designed for citizen scientists, schools, field researchers, and frontline communities.**
 
 > [!CAUTION]
-> **MANDATORY LIFE-SAFETY & SCIENTIFIC SCOPE DISCLAIMER**
-> 1. **Not a Life-Safety Device:** This is an open environmental monitoring prototype. It is **NOT** a certified indoor air-quality, carbon-dioxide, carbon-monoxide, or explosive-methane safety alarm. Never rely on it for life safety or flammable-gas leak protection.
-> 2. **Pre-Bench Specification Badge:** Hardware accuracy envelopes in v1.0 are **Pre-Bench Specifications (Pending Physical Bench & Outdoor Co-Location Validation)** until initial physical prototype bench and outdoor co-location logs are published openly alongside this design.
-> 3. **Honest Metrology:** A ~\$90 citizen NDIR/photoacoustic $\text{CO}_2$ node (`±(40 ppm + 5%)` raw; `~8–15 ppm` field RMSE after NOAA MBL anchoring) measures **diurnal canopy/soil respiration, urban domes, wildfire/peatland smoke plumes, and local hotspots**—it does **not** replace \$60,000 WMO GAW Picarro CRDS reference stations (`±0.1 ppm` $\text{CO}_2$, `±2 ppb` $\text{CH}_4$). Ambient $\text{N}_2\text{O}$ (`~339 ppb`) is physically unmeasurable under \$1,000 and is explicitly excluded.
+> **MANDATORY SCIENTIFIC SCOPE & LIFE-SAFETY NOTICE**
+> 1. **Educational & Local-Plume Reference Prototype (Not a Planetary Tipping-Point Sensor):** Following an adversarial review by our atmospheric physics, biogeochemistry, statistics, and ethics swarms, open-air suburban backyard `SCD41`/`TGS2611` monitoring is **NOT** recommended for global GHG tipping-point detection (regional ambient anomalies are 10–500× below sensor noise/drift and nocturnal boundary-layer clutter). Keep this node strictly for **STEM education, indoor/urban dome literacy, or local fenceline plume screening**—and for **publishable ecosystem $\text{CO}_2$/$\text{CH}_4$ carbon-flux science (100× higher SNR)**, build our recommended **[GAIA Open Flux Chamber v1](../gaia-flux-chamber-v1/)** instead!
+> 2. **Not a Life-Safety Device:** This is an open environmental monitoring prototype. It is **NOT** a certified indoor air-quality, carbon-dioxide, carbon-monoxide, or explosive-methane safety alarm. Never rely on it for life safety or flammable-gas leak protection.
+> 3. **Pre-Bench Specification Badge:** Hardware accuracy envelopes in v1.0 are **Pre-Bench Specifications (Pending Physical Bench & Outdoor Co-Location Validation)** until initial physical prototype bench and outdoor co-location logs are published openly alongside this design.
 
 ---
 
