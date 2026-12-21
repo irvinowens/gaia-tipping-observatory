@@ -797,7 +797,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <h2 class="text-sm font-semibold text-[var(--foreground)]">4-Domain Edge, TLS Certificate &amp; CSP Integrity Matrix</h2>
                 <p class="text-xs text-[var(--muted-foreground)]">Thresholds: TTFB PASS &le;300ms · WARN 301–800ms · TLS PASS &gt;30d · WARN 15–30d · CRIT &le;14d</p>
               </div>
-              <span class="text-xs pill-muted px-2.5 py-0.5 rounded-full">Live Synthetic Probe</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs pill-pass px-2.5 py-0.5 rounded-full">${OPS_DATA.probes.source === 'gcp-cloud-run-job' ? 'GCP Cloud Run Prober (us-east1)' : esc(OPS_DATA.probes.source || 'Live Synthetic Probe')}</span>
+                ${(OPS_DATA.probes.uptime_checks && OPS_DATA.probes.uptime_checks.count) ? `<span class="text-xs pill-muted px-2.5 py-0.5 rounded-full">${OPS_DATA.probes.uptime_checks.count}/4 GCP 24/7 Uptime Checks</span>` : ''}
+              </div>
             </div>
 
             <!-- Desktop table -->
