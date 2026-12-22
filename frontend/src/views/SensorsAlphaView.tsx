@@ -689,7 +689,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
           {/* Required Tools Checklist */}
           <div className="integrity-box" style={{ marginTop: 18 }}>
             <div className="integrity-title">
-              <Wrench size={15} /> Required Bench Tools (Disclosed Upfront)
+              <Wrench size={15} /> Required Bench Tools &amp; Shop/Field Materials (Disclosed Upfront)
             </div>
             <ul>
               {REQUIRED_TOOLS.map((t) => (

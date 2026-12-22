@@ -617,8 +617,10 @@ export const REQUIRED_TOOLS: string[] = [
   'Wire strippers (28–14 AWG), flush cutters, and a bootlace ferrule + insulated spade crimper (26–10 AWG)',
   '2.5 mm flathead & #1/#2 Phillips screwdrivers + 2.0 / 2.5 mm hex keys',
   'Digital multimeter (mandatory pre-power check: 5.00 V Rail A, 6.00 V Rail B, ≤2.50 V on AIN0/AIN1 before plugging MCU/sensors)',
-  'Drill + 4–22 mm step drill bit (for bottom-entry PG7/PG9 glands, M12 breather & 2 mm weep hole) + heat gun for adhesive heat-shrink',
-  'PVC cutter/hacksaw + file, USB-C data cable, and access to a ≥240×240 mm FDM 3D printer (or local print service)',
+  'Drill + 4–22 mm step drill bit (bottom-entry PG7/PG9 glands, M12 breather & 2 mm weep hole) + heat gun for adhesive heat-shrink',
+  'USB-C data cable + access to a ≥240×240 mm FDM 3D printer (or local print service); PVC cutter/hacksaw + file optional if buying a pre-cut 6" stub or printing soil_collar_printable',
+  'Shop prep materials: 90–99% isopropyl alcohol + lint-free swabs (clean PCBs before MG 419D), silicone-free painter’s/Kapton masking tape (mask jacks/SD slot during coating), and 220–400 grit sandpaper (smooth printed collar top 28 mm Z-seam)',
+  'Field install materials: ruler/tape measure (for collar_height_cm to collar top rim), narrow garden trowel + flat wooden push-block (non-destructive 3D-printed collar insertion), and 2–4 pavers/bricks + ground stake for Box 1 & solar panel',
 ];
 
 export interface SafetyRule {
