@@ -371,7 +371,7 @@ export const HomeDispatchView: React.FC<HomeDispatchViewProps> = ({
                 </div>
                 <h3>Open Field Flux Sensors</h3>
                 <p>
-                  Early-access parts lists, zero-soldering Wago 221 wiring guides, solar weatherproofing plans, and our open sensor network roadmap—published transparently before physical bench testing so makers and scientists can help refine v1.0.
+                  Adversarially audited Alpha parts lists, minimal through-hole soldering (~15–43 large pins, zero SMD), 2-box solar weatherproofing plans, and our open sensor network roadmap—published transparently before physical bench testing so makers and scientists can help refine v1.0.
                 </p>
               </div>
               <button className="suite-link-btn" onClick={() => onNavigate('sensors')}>

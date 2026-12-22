@@ -268,7 +268,7 @@ static void test_ebullition_partition_and_near_zero_and_confound() {
 
 static void test_fsm_failsafes_and_fan_acoustic_fallback() {
     // 1) Boot recovery: brownout left lid closed -> FSM immediately drives servo open!
-    FsmTiming tm{10U, 5U, 4U, 10U, 30U};
+    FsmTiming tm{10U, 5U, 4U, 10U, 30U, 3U};
     ChamberFsm fsm(tm);
     FsmOutputs o = fsm.tick(FsmInputs{0, true, 430.0, 20.0, 20.0});
     assert(o.servo_mosfet_on && o.command_open_lid);
@@ -276,7 +276,8 @@ static void test_fsm_failsafes_and_fan_acoustic_fallback() {
     o = fsm.tick(FsmInputs{2, false, 430.0, 20.0, 20.0});
     assert(!o.servo_mosfet_on && fsm.state() == ChamberState::kIdleOpen);
 
-    // 2) Full cycle -> Twig jam during closing triggers hard 4.0 s stall cutoff AND STILL drives OPEN >= 2 s!
+    // 2) Full cycle -> Twig jam during closing triggers hard 4.0 s stall cutoff AND STILL drives OPEN >= 3 s
+    //    (so the 2.5 s smooth stepped servo open ramp reaches the 110-deg gravity backstop!)
     fsm.tick(FsmInputs{12, false, 430.0, 20.0, 20.0});  // -> PRE_FLUSH
     fsm.tick(FsmInputs{17, false, 430.0, 20.0, 20.0});  // -> CLOSING
     o = fsm.tick(FsmInputs{19, false, 430.0, 20.0, 20.0});
@@ -284,17 +285,32 @@ static void test_fsm_failsafes_and_fan_acoustic_fallback() {
     o = fsm.tick(FsmInputs{22, false, 430.0, 20.0, 20.0});  // >= 4 s timeout -> jam abort!
     assert(!o.servo_mosfet_on && o.abort_reason == AbortReason::kLidJam);
     assert(fsm.state() == ChamberState::kOpeningAndLog);
-    // Even though lid_closed_switch is FALSE (half-closed on twig), MUST still drive open for >= 2 s!
+    // Even though lid_closed_switch is FALSE (half-closed on twig), MUST still drive open for >= 3 s!
     o = fsm.tick(FsmInputs{23, false, 430.0, 20.0, 20.0});
     assert(o.servo_mosfet_on && o.command_open_lid && !o.commit_log_now);
     o = fsm.tick(FsmInputs{24, false, 430.0, 20.0, 20.0});
+    assert(o.servo_mosfet_on && o.command_open_lid && !o.commit_log_now);
+    o = fsm.tick(FsmInputs{25, false, 430.0, 20.0, 20.0});
     assert(!o.servo_mosfet_on && o.commit_log_now);
 
-    // 3) Automated Fan-ON vs Fan-OFF acoustic noise self-test
+    // 3) Automated Fan-ON vs Fan-OFF acoustic noise self-test & exact stddev reporting
     const double quiet[5] = {425.0, 426.0, 425.5, 426.2, 425.8};
     const double noisy[5] = {425.0, 465.0, 405.0, 480.0, 412.0};
+    assert(compute_sample_stddev(quiet, 5) < 1.0);
+    assert(compute_sample_stddev(noisy, 5) > 25.0);
     assert(should_enable_quiet_interleave(quiet, 5, noisy, 5));
     assert(!should_enable_quiet_interleave(quiet, 5, quiet, 5));
+
+    // 4) Exact dome-only + collar volume math (zero +27.4% double-counting!) & TGS2611 24 h warmup QA bit
+    const double v_sch40_l = total_chamber_volume_m3(kDomeNetVolUs8Sch40L, 5.0, kCollarAreaUs8Sch40M2) * 1000.0;
+    const double v_sdr35_l = total_chamber_volume_m3(kDomeNetVolUs8Sdr35L, 5.0, kCollarAreaUs8Sdr35M2) * 1000.0;
+    const double v_eu200_l = total_chamber_volume_m3(kDomeNetVolEuDn200L,  5.0, kCollarAreaEuDn200M2)  * 1000.0;
+    assert(v_sch40_l >= 5.4 && v_sch40_l <= 5.6);
+    assert(approx(v_sch40_l, 5.5065, 0.002));
+    assert(v_sdr35_l >= 5.4 && v_sdr35_l <= 5.6);
+    assert(approx(v_eu200_l, 4.7916, 0.002));
+    assert(FLUX_QA_TGS_WARMUP == (1U << 14));
+    assert(kTgsWarmupSec == 86400ULL);
 }
 
 static void test_ble_50_ext_adv_and_readonly_gatt() {

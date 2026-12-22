@@ -58,6 +58,7 @@ constexpr uint16_t FLUX_QA_COLLAR_SPINUP     = 1U << 7;
 constexpr uint16_t FLUX_QA_FAN_ACOUSTIC_FB   = 1U << 8;
 constexpr uint16_t FLUX_QA_SPIKE_TRIMMED     = 1U << 9;
 constexpr uint16_t FLUX_QA_CUSTOM_FIRMWARE   = 1U << 13;  // Local/custom or dirty-tree build (sandbox quarantine!)
+// Note: FLUX_QA_TGS_WARMUP = (1U << 14) is defined in gaia_flux/flux_physics.hpp (24 h SnO2 burn-in flag)
 
 struct FluxSample {
     double t_s = 0.0;

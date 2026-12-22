@@ -137,6 +137,9 @@
   <section class="card no-print">
     <h2><span class="step-num">2</span> Auto-Setup &amp; 60-Second Self-Test (Zero Typing)</h2>
     <p class="sub">Plug in USB-C and click <strong>Connect Chamber</strong> above. Your browser automatically syncs exact UTC time to the offline clock — no terminal needed.</p>
+    <div class="banner pill-info" style="margin-bottom:12px">
+      <strong>USB-C Safety Note:</strong> On <code>ESP32-S3-DevKitC-1</code>, plug your USB-C data cable into the <strong>UART</strong> port (not the USB OTG port), and flip open the <code>5V RUN / OPEN FOR USB</code> switch/lever first.
+    </div>
     <div id="clockPill" style="margin-bottom:12px"></div>
 
     <div class="grid-2" style="margin-bottom:12px">
@@ -157,12 +160,20 @@
           <input id="siteName" type="text" value="alameda_01" maxlength="22">
         </div>
         <div class="field">
-          <label for="collarCm">Collar Height Above Ground / Water (cm)</label>
+          <label for="collarStd">PVC Pipe Standard (Must Match 3D-Printed Ring!)</label>
+          <select id="collarStd" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit">
+            <option value="US_8IN_SCH40" selected>US 8-in Schedule 40 (OD 219.1 mm · 3.893 L dome)</option>
+            <option value="US_8IN_SDR35">US 8-in SDR-35 Sewer (OD 213.4 mm · 3.828 L dome)</option>
+            <option value="EU_DN200_SN4">EU / Global DN200 SN4 (OD 200.0 mm · 3.371 L dome)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="collarCm">Collar Height to PVC Top Rim Before Fitting Ring (cm)</label>
           <input id="collarCm" type="number" min="0" max="50" step="0.5" value="5.0">
         </div>
       </div>
       <!-- Clear inline SVG collar measurement diagram -->
-      <svg viewBox="0 0 240 130" style="width:100%;height:130px;background:var(--bg);border:1px solid var(--line);border-radius:10px" aria-label="Measure collar height from soil or water surface to top rim">
+      <svg viewBox="0 0 240 130" style="width:100%;height:130px;background:var(--bg);border:1px solid var(--line);border-radius:10px" aria-label="Measure collar height from soil or water surface to top rim of PVC pipe before fitting ring">
         <rect x="0" y="88" width="240" height="42" fill="#C9B79C" opacity="0.45"/>
         <line x1="0" y1="88" x2="240" y2="88" stroke="#6E5A3C" stroke-width="2"/>
         <rect x="65" y="42" width="110" height="62" fill="none" stroke="var(--ink)" stroke-width="4" rx="2"/>
@@ -170,13 +181,13 @@
         <polygon points="192,42 187,51 197,51" fill="var(--terra)"/>
         <polygon points="192,88 187,79 197,79" fill="var(--terra)"/>
         <text x="199" y="69" font-size="11" font-weight="700" fill="var(--terra)">Measure</text>
-        <text x="120" y="28" text-anchor="middle" font-size="11" fill="var(--muted)">PVC Collar Rim</text>
+        <text x="120" y="28" text-anchor="middle" font-size="11" fill="var(--muted)">PVC Top Rim (No Ring)</text>
         <text x="120" y="114" text-anchor="middle" font-size="11" fill="var(--ink)">Soil or Water Surface</text>
       </svg>
     </div>
 
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
-      <button id="btnSaveSite" class="btn-primary" disabled>Save Site &amp; Collar Height</button>
+      <button id="btnSaveSite" class="btn-primary" disabled>Save Site, Pipe Std &amp; Height</button>
       <button id="btnSelfTest" class="btn-secondary" disabled>Run 60-Second Self-Test</button>
       <button id="btnTestOpen" disabled>Open Lid</button>
       <button id="btnTestClose" disabled>Close Lid</button>
@@ -214,7 +225,11 @@
         <div class="field"><label for="wifiSsid">2.4 GHz Wi-Fi Name (no spaces)</label><input id="wifiSsid" type="text" maxlength="32"></div>
         <div class="field"><label for="wifiPass">Wi-Fi Password (stored in NVS, never echoed)</label><input id="wifiPass" type="password" maxlength="64"></div>
       </div>
-      <div class="field"><label for="syncUrl">HTTPS Upload Endpoint</label><input id="syncUrl" type="text" value="https://api.opensensemap.org/boxes"></div>
+      <div class="field">
+        <label for="syncUrl">HTTPS Upload Endpoint (Alpha: Self-Hosted CSV Ingest)</label>
+        <input id="syncUrl" type="text" value="" placeholder="https://your-alpha-endpoint.example/ingest">
+        <div class="sub" style="margin-top:4px;margin-bottom:0">Alpha note: no default public cloud endpoint is pre-configured. Enter your own TLS 1.3 HTTPS CSV ingest URL, or use <strong>100% Offline MicroSD</strong> mode above.</div>
+      </div>
     </div>
     <button id="btnSaveNet" class="btn-primary" disabled>Save Network Preference</button>
     <span id="netSaved" class="pill pill-ok" style="display:none;margin-left:8px">✓ Saved</span>
@@ -324,12 +339,29 @@
     el.scrollTop = el.scrollHeight;
     if (line.startsWith("GAIA-FLUX ")) {
       const kv = Object.fromEntries(line.split(/\s+/).filter(p => p.includes("=")).map(p => p.split("=")));
-      $("bSensors").innerHTML = (kv.scd41 === "1" && kv.sht45 === "1")
-        ? `<span class="pill pill-ok">✓ SCD41 + SHT45 + Baro OK</span>`
-        : `<span class="pill pill-err">Check STEMMA QT cables</span>`;
-      $("bStorage").innerHTML = (kv.sd === "1" ? "✓ MicroSD OK" : "✕ Push MicroSD in") + " · " + (kv.ds3231 === "1" ? "✓ RTC OK" : "RTC unset");
+      const scdOk = kv.scd41 === "1";
+      const shtOk = kv.sht45 === "1";
+      const baroOk = kv.baro !== undefined && kv.baro !== "0";
+      if (scdOk && shtOk && baroOk) {
+        $("bSensors").innerHTML = `<span class="pill pill-ok">✓ SCD41 + SHT45 + Baro OK</span>`;
+      } else if (scdOk && shtOk && !baroOk) {
+        $("bSensors").innerHTML = `<span class="pill pill-warn">⚠ SCD41 + SHT45 OK · Baro Missing</span>`;
+      } else {
+        $("bSensors").innerHTML = `<span class="pill pill-err">Check STEMMA QT cables (SCD41=${esc(kv.scd41 || "0")} SHT45=${esc(kv.sht45 || "0")} Baro=${esc(kv.baro || "0")})</span>`;
+      }
+      $("bStorage").innerHTML = (kv.sd === "1" ? "✓ MicroSD OK" : "✕ Push MicroSD in") + " · " + (kv.ds3231 === "1" ? "✓ RTC OK" : "RTC unset / OSF");
       $("bLid").innerHTML = kv.reed === "1" ? `<span class="pill pill-ok">✓ Lid Sealed (Reed LOW)</span>` : `<span class="pill pill-info">Lid Open</span>`;
       $("bFan").innerHTML = kv.quiet === "1" ? `<span class="pill pill-warn">Quiet-Interleave Active</span>` : `<span class="pill pill-ok">✓ Continuous Quiet DC</span>`;
+    } else if (line.startsWith("[GAIA-FLUX] Acoustic test complete -> mode=")) {
+      const m = line.match(/mode=([A-Z_]+)/);
+      const sOff = line.match(/std_off=([0-9.]+)/);
+      const sOn = line.match(/std_on=([0-9.]+)/);
+      const stats = (sOff && sOn) ? ` <span class="mono">(off ${esc(sOff[1])} / on ${esc(sOn[1])} ppm)</span>` : "";
+      if (m && m[1] === "QUIET_INTERLEAVE") {
+        $("bFan").innerHTML = `<span class="pill pill-warn">Quiet-Interleave Active</span>${stats}`;
+      } else if (m && m[1] === "CONTINUOUS_DC") {
+        $("bFan").innerHTML = `<span class="pill pill-ok">✓ Continuous Quiet DC</span>${stats}`;
+      }
     }
   }
 
@@ -380,7 +412,9 @@
   $("btnSaveSite").onclick = async () => {
     const clean = $("siteName").value.trim().replace(/[^A-Za-z0-9_.-]/g, "_").replace(/^[^A-Za-z0-9]+/, "S") || "site_01";
     $("siteName").value = clean;
+    const std = $("collarStd").value;
     const cm = Math.max(0, Math.min(50, parseFloat($("collarCm").value) || 5.0));
+    await sendCmd(`SET_COLLAR_STD ${std}`);
     await sendCmd(`SET_SITE ${clean} ${siteMode} ${cm.toFixed(1)}`);
   };
   $("btnTestOpen").onclick  = () => sendCmd("TEST_OPEN");
@@ -388,9 +422,9 @@
   $("btnSelfTest").onclick  = async () => {
     await sendCmd("STATUS");
     setTimeout(() => sendCmd("TEST_CLOSE"), 600);
-    setTimeout(() => sendCmd("STATUS"), 3000);
-    setTimeout(() => sendCmd("TEST_OPEN"), 3600);
-    setTimeout(() => sendCmd("FANTEST"), 6200);
+    setTimeout(() => sendCmd("STATUS"), 4100);
+    setTimeout(() => sendCmd("TEST_OPEN"), 4700);
+    setTimeout(() => sendCmd("FANTEST"), 8200);
   };
 
   $("netOffline").onclick = () => { netMode = "offline"; $("netOffline").classList.add("active"); $("netWifi").classList.remove("active"); $("wifiFields").style.display = "none"; };

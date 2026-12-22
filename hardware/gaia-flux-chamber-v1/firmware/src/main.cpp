@@ -13,8 +13,9 @@
 //       * BMP581 / BMP390 / BMP280: real Bosch NVM calibration + live +/- 3 Pa vent monitor
 //       * DS3231 TCXO RTC (0x68): exact offline UTC timestamps in remote marshes/permafrost
 //       * ADS1115 (0x48) + TGS2611-E00: counterfeit ADS1015 LSB guard + ratiometric 9980 ohm divider
-//   - Safe servo actuation: Pololu #2808 high-side load switch, SERVO_PWM=LOW 10 ms
-//     BEFORE cutting SERVO_PWR=LOW, hard 4.0 s stall cutoff, magnetic reed seal interlock
+//   - Safe servo actuation: Pololu #2809 SV 4.5-40 V solid-state switch wired via
+//     CTRL + 100 kOhm pull-down (hardware fail-safe OFF on reset/brownout, <10 uA),
+//     SERVO_PWM=LOW 10 ms BEFORE CTRL=LOW, 4.0 s stall cutoff, 2.5 s stepped ramp
 //   - Automated Fan-ON vs Fan-OFF SCD41 photoacoustic noise self-test using
 //     gaia_flux::should_enable_quiet_interleave() w/ automatic Quiet-Interleave fallback
 //   - Dual offline storage: MicroSD (/flux/YYYYMMDD/c_<seq>.csv + /flux/cosore_summary.csv)
@@ -38,6 +39,10 @@
 #include <WiFiClientSecure.h>
 #include <Wire.h>
 #include <esp_app_desc.h>
+#ifdef ARDUINO_ARCH_ESP32
+#include <esp_pm.h>
+#include <esp_sleep.h>
+#endif
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
 #include <time.h>
@@ -88,6 +93,7 @@ constexpr uint32_t kWdtTimeoutSec         = 60U;
 constexpr uint16_t kServoOpenPulseUs      = 2100U;      // 110 deg open (gravity backstop)
 constexpr uint16_t kServoClosePulseUs     = 900U;       // 0 deg closed (EPDM gasket seal)
 constexpr uint64_t kSamplePeriodUs        = 5000000ULL; // 5.0 s closure sampling cadence
+constexpr uint64_t kQuietInterleaveMixUs  = 4000000ULL; // 4.0 s full mixing fan run between single-shot reads
 constexpr int64_t  kMinValidUtcEpoch      = 1735689600LL;  // 2025-01-01T00:00:00Z
 constexpr int64_t  kMaxValidUtcEpoch      = 4102444800LL;  // 2099-12-31T23:59:59Z (DS3231 2-digit BCD limit)
 constexpr std::size_t kMaxLittleFsLogBytes = 262144U;   // 256 KB rotation ceiling
@@ -139,6 +145,7 @@ gaia_flux::ble_hal::BleFluxService g_ble;
 bool g_lfs_ok = false;
 bool g_sd_ok = false;
 bool g_has_ds3231 = false;
+bool g_ds3231_time_valid = false;
 bool g_has_scd41 = false;
 bool g_scd41_verified = false;
 bool g_has_sht45 = false;
@@ -149,6 +156,7 @@ Bmp390Calib g_bmp390_cal{};
 Bmp280Calib g_bmp280_cal{};
 bool g_has_ads1115 = false;
 bool g_ads1115_counterfeit = false;
+bool g_tgs_warmup_bypass = false;
 
 std::array<gaia_flux::FluxSample, gaia_flux::kMaxClosureSamples> g_closure_buf{};
 std::size_t g_closure_count = 0U;
@@ -248,13 +256,31 @@ bool i2c_write_reg8(uint8_t addr, uint8_t reg, uint8_t val) {
 inline uint8_t bcd_to_bin(uint8_t v) { return static_cast<uint8_t>((v & 0x0FU) + 10U * (v >> 4)); }
 inline uint8_t bin_to_bcd(uint8_t v) { return static_cast<uint8_t>(((v / 10U) << 4) | (v % 10U)); }
 
+bool ds3231_present() {
+    uint8_t status = 0;
+    return i2c_read_regs(kDs3231Addr, 0x0F, &status, 1);
+}
+
 bool ds3231_read_epoch(int64_t& out_epoch) {
+    out_epoch = 0LL;
+    uint8_t status = 0;
+    if (!i2c_read_regs(kDs3231Addr, 0x0F, &status, 1)) return false;
+    // Check Oscillator Stop Flag (Status Reg 0x0F bit 7): if OSF=1, coin-cell backup was lost -> invalid!
+    if ((status & 0x80U) != 0U) return false;
+
     uint8_t d[7];
     if (!i2c_read_regs(kDs3231Addr, 0x00, d, 7)) return false;
     struct tm t{};
     t.tm_sec  = bcd_to_bin(d[0] & 0x7FU);
     t.tm_min  = bcd_to_bin(d[1] & 0x7FU);
-    t.tm_hour = bcd_to_bin(d[2] & 0x3FU);
+    if ((d[2] & 0x40U) != 0U) {
+        // Defensive decode if RTC was previously configured in 12-hour mode
+        const uint8_t h12 = bcd_to_bin(d[2] & 0x1FU);
+        const bool pm = (d[2] & 0x20U) != 0U;
+        t.tm_hour = (h12 % 12U) + (pm ? 12U : 0U);
+    } else {
+        t.tm_hour = bcd_to_bin(d[2] & 0x3FU);
+    }
     t.tm_mday = bcd_to_bin(d[4] & 0x3FU);
     t.tm_mon  = bcd_to_bin(d[5] & 0x1FU) - 1;
     t.tm_year = bcd_to_bin(d[6]) + 100;  // 2000..2099
@@ -279,12 +305,19 @@ bool ds3231_write_epoch(int64_t epoch) {
     g_wire->write(0x00);
     g_wire->write(bin_to_bcd(static_cast<uint8_t>(t.tm_sec)));
     g_wire->write(bin_to_bcd(static_cast<uint8_t>(t.tm_min)));
-    g_wire->write(bin_to_bcd(static_cast<uint8_t>(t.tm_hour)));
+    // Force 24-hour mode (Reg 0x02 bit 6 = 0)
+    g_wire->write(static_cast<uint8_t>(bin_to_bcd(static_cast<uint8_t>(t.tm_hour)) & 0x3FU));
     g_wire->write(bin_to_bcd(static_cast<uint8_t>(t.tm_wday + 1)));
     g_wire->write(bin_to_bcd(static_cast<uint8_t>(t.tm_mday)));
     g_wire->write(bin_to_bcd(static_cast<uint8_t>(t.tm_mon + 1)));
     g_wire->write(bin_to_bcd(static_cast<uint8_t>(t.tm_year - 100)));
-    return g_wire->endTransmission() == 0;
+    if (g_wire->endTransmission() != 0) return false;
+
+    // Clear Oscillator Stop Flag (Status Reg 0x0F bit 7 = 0) while preserving other status bits
+    uint8_t status = 0;
+    if (!i2c_read_regs(kDs3231Addr, 0x0F, &status, 1)) return false;
+    status &= static_cast<uint8_t>(~0x80U);
+    return i2c_write_reg8(kDs3231Addr, 0x0F, status);
 }
 
 int64_t get_utc_epoch() {
@@ -464,9 +497,11 @@ void baro_detect() {
         if (i2c_read_regs(addr, 0x01, &id, 1) && (id == 0x50 || id == 0x51)) {
             g_baro_type = BaroType::kBmp581;
             g_baro_addr = addr;
-            i2c_write_reg8(addr, 0x36, 0x40);
-            i2c_write_reg8(addr, 0x37, 0xF3);
-            delay(20);
+            // OSR_CONFIG (0x36): press_en=1 (bit 6), osr_p=64x (bits 5:3 = 110) -> 0x70 (+/- 0.08 Pa RMS)
+            i2c_write_reg8(addr, 0x36, 0x70);
+            // ODR_CONFIG (0x37): deep_dis=1 (bit 7), odr=1 Hz (bits 6:2 = 0x1C), pwr_mode=NORMAL (01) -> 0xF1
+            i2c_write_reg8(addr, 0x37, 0xF1);
+            delay(120);
             return;
         }
     }
@@ -611,11 +646,14 @@ void run_fan_acoustic_selftest() {
     }
     gaia_flux::hal::set_mixing_fan(g_board, false);
 
+    const double std_off = gaia_flux::compute_sample_stddev(off_vals, n_off);
+    const double std_on  = gaia_flux::compute_sample_stddev(on_vals, n_on);
     g_pcfg.quiet_interleave_mode =
         gaia_flux::should_enable_quiet_interleave(off_vals, n_off, on_vals, n_on);
     g_prefs.putBool("quiet_mode", g_pcfg.quiet_interleave_mode);
-    Serial.printf("[GAIA-FLUX] Acoustic test complete -> mode=%s\n",
-                  g_pcfg.quiet_interleave_mode ? "QUIET_INTERLEAVE" : "CONTINUOUS_DC");
+    Serial.printf("[GAIA-FLUX] Acoustic test complete -> mode=%s std_off=%.2f ppm std_on=%.2f ppm (n_off=%u n_on=%u)\n",
+                  g_pcfg.quiet_interleave_mode ? "QUIET_INTERLEAVE" : "CONTINUOUS_DC",
+                  std_off, std_on, static_cast<unsigned>(n_off), static_cast<unsigned>(n_on));
 }
 
 // ---- NVS Config Persistence (Explicit NUL Termination + CSV Identifier Validation) ----
@@ -630,8 +668,10 @@ void load_config() {
     g_pcfg.lat_pub          = std::clamp(g_prefs.getDouble("lat_pub", 37.76), -90.0, 90.0);
     g_pcfg.lon_pub          = std::clamp(g_prefs.getDouble("lon_pub", -122.24), -180.0, 180.0);
     g_pcfg.collar_height_cm = std::clamp(g_prefs.getDouble("col_cm", 5.0), 0.0, 50.0);
-    g_pcfg.chamber_vol_l    = std::clamp(g_prefs.getDouble("vol_l", 5.4), 1.0, 50.0);
-    g_pcfg.collar_area_m2   = std::clamp(g_prefs.getDouble("area_m2", 0.0314159), 0.005, 0.5);
+    // Exact net dome-only cavity volume (US_8IN_SCH40: 3.893 L above PVC collar top rim, minus 0.15 L HW);
+    // total headspace = 3.893 L + 5.0 cm * 0.032270 m^2 (1.614 L) = 5.506 L (ZERO double-counting!)
+    g_pcfg.chamber_vol_l    = std::clamp(g_prefs.getDouble("vol_l", gaia_flux::kDomeNetVolUs8Sch40L), 1.0, 50.0);
+    g_pcfg.collar_area_m2   = std::clamp(g_prefs.getDouble("area_m2", gaia_flux::kCollarAreaUs8Sch40M2), 0.005, 0.5);
     g_pcfg.collar_age_hr    = std::clamp(g_prefs.getDouble("col_hr", 48.0), 0.0, 100000.0);
     copy_cstr_bounded(g_pcfg.wifi_ssid, sizeof(g_pcfg.wifi_ssid), g_prefs.getString("ssid", "").c_str());
     copy_cstr_bounded(g_pcfg.wifi_pass, sizeof(g_pcfg.wifi_pass), g_prefs.getString("pass", "").c_str());
@@ -771,7 +811,7 @@ void persist_closure_files(const gaia_flux::ChamberConfig& ccfg, const gaia_flux
                 }
                 const int64_t synced = static_cast<int64_t>(time(nullptr));
                 if (g_has_ds3231 && synced >= kMinValidUtcEpoch && synced <= kMaxValidUtcEpoch) {
-                    ds3231_write_epoch(synced);
+                    if (ds3231_write_epoch(synced)) g_ds3231_time_valid = true;
                 }
             }
 
@@ -844,15 +884,18 @@ void handle_serial_cli() {
                 format_iso8601_utc(get_utc_epoch(), iso, sizeof(iso));
                 char app_sha16[17];
                 get_app_elf_sha256_hex16(app_sha16);
+                const bool tgs_active = (g_has_ads1115 && !g_ads1115_counterfeit);
+                const bool tgs_warmup = tgs_active && !g_tgs_warmup_bypass && (uptime_s() < gaia_flux::kTgsWarmupSec);
                 Serial.printf(
-                    "GAIA-FLUX v%s (%s) channel=%s dirty=%d app_sha=%s tag=%s site=%s ch=%s utc=%s scd41=%d sht45=%d baro=%d ds3231=%d ads1115=%d sd=%d reed=%d state=%u seq=%lu quiet=%d ble=%d\n",
+                    "GAIA-FLUX v%s (%s) channel=%s dirty=%d app_sha=%s tag=%s site=%s ch=%s utc=%s scd41=%d sht45=%d baro=%d ds3231=%d ads1115=%d sd=%d reed=%d state=%u seq=%lu quiet=%d ble=%d tgs_warmup=%d\n",
                     GAIA_FW_VERSION, GAIA_GIT_SHA, GAIA_FW_CHANNEL, GAIA_FW_DIRTY, app_sha16, GAIA_DEFAULT_GROUPTAG,
                     g_pcfg.site_id, g_pcfg.chamber_id, iso,
                     g_scd41_verified ? 1 : 0, g_sht45_verified ? 1 : 0, static_cast<int>(g_baro_type),
-                    g_has_ds3231 ? 1 : 0, (g_has_ads1115 && !g_ads1115_counterfeit) ? 1 : 0,
+                    (g_has_ds3231 && g_ds3231_time_valid) ? 1 : 0, tgs_active ? 1 : 0,
                     g_sd_ok ? 1 : 0, gaia_flux::hal::is_lid_sealed(g_board) ? 1 : 0,
                     static_cast<unsigned>(g_fsm.state()), static_cast<unsigned long>(g_pcfg.closure_seq),
-                    g_pcfg.quiet_interleave_mode ? 1 : 0, g_pcfg.ble_enabled ? 1 : 0);
+                    g_pcfg.quiet_interleave_mode ? 1 : 0, g_pcfg.ble_enabled ? 1 : 0,
+                    tgs_warmup ? 1 : 0);
             } else if (std::strcmp(buf, "SET_BLE ON") == 0) {
                 g_pcfg.ble_enabled = true;
                 g_prefs.putBool("ble_on", true);
@@ -864,16 +907,39 @@ void handle_serial_cli() {
                 g_prefs.putBool("ble_on", false);
                 g_ble.pause_radio();
                 Serial.println("SET_BLE OFF ok (RF-silent mode)");
+            } else if (std::strcmp(buf, "SET_TGS_WARMUP_BYPASS ON") == 0) {
+                g_tgs_warmup_bypass = true;
+                Serial.println("SET_TGS_WARMUP_BYPASS ON ok (bench calibration bypass active until reboot)");
+            } else if (std::strcmp(buf, "SET_TGS_WARMUP_BYPASS OFF") == 0) {
+                g_tgs_warmup_bypass = false;
+                Serial.println("SET_TGS_WARMUP_BYPASS OFF ok (24 h TGS2611 burn-in QA guard active)");
+            } else if (std::strncmp(buf, "SET_COLLAR_STD ", 15U) == 0) {
+                const char* std_name = buf + 15;
+                if (std::strcmp(std_name, "US_8IN_SCH40") == 0) {
+                    g_pcfg.chamber_vol_l = gaia_flux::kDomeNetVolUs8Sch40L;
+                    g_pcfg.collar_area_m2 = gaia_flux::kCollarAreaUs8Sch40M2;
+                } else if (std::strcmp(std_name, "US_8IN_SDR35") == 0) {
+                    g_pcfg.chamber_vol_l = gaia_flux::kDomeNetVolUs8Sdr35L;
+                    g_pcfg.collar_area_m2 = gaia_flux::kCollarAreaUs8Sdr35M2;
+                } else if (std::strcmp(std_name, "EU_DN200_SN4") == 0) {
+                    g_pcfg.chamber_vol_l = gaia_flux::kDomeNetVolEuDn200L;
+                    g_pcfg.collar_area_m2 = gaia_flux::kCollarAreaEuDn200M2;
+                } else {
+                    Serial.println("ERR: SET_COLLAR_STD expects US_8IN_SCH40 | US_8IN_SDR35 | EU_DN200_SN4");
+                    continue;
+                }
+                g_prefs.putDouble("vol_l", g_pcfg.chamber_vol_l);
+                g_prefs.putDouble("area_m2", g_pcfg.collar_area_m2);
+                Serial.printf("SET_COLLAR_STD ok std=%s dome_vol_l=%.3f area_m2=%.5f\n",
+                              std_name, g_pcfg.chamber_vol_l, g_pcfg.collar_area_m2);
             } else if (std::strcmp(buf, "FANTEST") == 0) {
                 run_fan_acoustic_selftest();
             } else if (std::strcmp(buf, "TEST_CLOSE") == 0) {
-                gaia_flux::hal::servo_move_pulse_us(g_board, kServoClosePulseUs);
-                delay(1800);
+                gaia_flux::hal::servo_ramp_to_pulse_us(g_board, kServoClosePulseUs, 2500U);
                 gaia_flux::hal::servo_safe_power_off(g_board);
                 Serial.printf("TEST_CLOSE done; reed_sealed=%d\n", gaia_flux::hal::is_lid_sealed(g_board) ? 1 : 0);
             } else if (std::strcmp(buf, "TEST_OPEN") == 0) {
-                gaia_flux::hal::servo_move_pulse_us(g_board, kServoOpenPulseUs);
-                delay(1800);
+                gaia_flux::hal::servo_ramp_to_pulse_us(g_board, kServoOpenPulseUs, 2500U);
                 gaia_flux::hal::servo_safe_power_off(g_board);
                 Serial.println("TEST_OPEN done (0 mA hold)");
             } else if (std::strncmp(buf, "SET_TIME ", 9U) == 0) {
@@ -881,6 +947,7 @@ void handle_serial_cli() {
                 const long long ep = std::strtoll(buf + 9, &endp, 10);
                 if (endp != (buf + 9) && *endp == '\0' && ep >= kMinValidUtcEpoch && ep <= kMaxValidUtcEpoch) {
                     const bool ok = g_has_ds3231 ? ds3231_write_epoch(static_cast<int64_t>(ep)) : false;
+                    if (ok) g_ds3231_time_valid = true;
                     struct timeval tv{static_cast<time_t>(ep), 0};
                     settimeofday(&tv, nullptr);
                     Serial.printf("SET_TIME epoch=%lld ds3231=%d\n", ep, ok ? 1 : 0);
@@ -966,14 +1033,12 @@ void handle_serial_cli() {
 }
 
 void apply_fsm_outputs(const gaia_flux::FsmOutputs& out) {
-    // 1) Safe servo power & pulse management (NEVER leave servo energized past 4.0 s!)
+    // 1) Safe servo power & smooth ~2.5 s stepped ramp (NEVER leave servo energized past 4.0 s!)
     if (out.servo_mosfet_on) {
         const uint16_t target_pulse = out.command_close_lid ? kServoClosePulseUs : kServoOpenPulseUs;
-        if (!g_servo_energized || target_pulse != g_last_servo_pulse) {
-            gaia_flux::hal::servo_move_pulse_us(g_board, target_pulse);
-            g_servo_energized = true;
-            g_last_servo_pulse = target_pulse;
-        }
+        gaia_flux::hal::servo_step_toward_pulse_us(g_board, target_pulse, 24U);
+        g_servo_energized = true;
+        g_last_servo_pulse = target_pulse;
     } else if (g_servo_energized) {
         gaia_flux::hal::servo_safe_power_off(g_board);
         g_servo_energized = false;
@@ -984,9 +1049,11 @@ void apply_fsm_outputs(const gaia_flux::FsmOutputs& out) {
         gaia_flux::hal::set_mixing_fan(g_board, out.fan_on);
     }
 
-    // 3) Status NeoPixel indicator mapped to exact ChamberState enum
+    // 3) Status NeoPixel indicator mapped to exact ChamberState enum (OFF in kIdleOpen to save solar power!)
     switch (g_fsm.state()) {
         case gaia_flux::ChamberState::kIdleOpen:
+            gaia_flux::hal::set_status_led(g_board, gaia_flux::hal::ChamberLedState::kOpenFlush, false);
+            break;
         case gaia_flux::ChamberState::kPreFlush:
             gaia_flux::hal::set_status_led(g_board, gaia_flux::hal::ChamberLedState::kOpenFlush, true);
             break;
@@ -1057,20 +1124,40 @@ void setup() {
     delay(400);
     Serial.printf("\n[GAIA-FLUX] Booting GAIA Open Flux Chamber v%s (%s)\n", GAIA_FW_VERSION, GAIA_GIT_SHA);
 
+#ifdef ARDUINO_ARCH_ESP32
+    // Explicitly drop CPU to 80 MHz (works natively in Arduino-ESP32 without CONFIG_PM_ENABLE!)
+    setCpuFrequencyMhz(80);
+    esp_pm_config_t pm_cfg{};
+    pm_cfg.max_freq_mhz = 80;
+    pm_cfg.min_freq_mhz = 10;
+    pm_cfg.light_sleep_enable = true;
+    const esp_err_t pm_err = esp_pm_configure(&pm_cfg);
+    Serial.printf("[GAIA-FLUX] CPU=%lu MHz esp_pm_configure=0x%x\n",
+                  static_cast<unsigned long>(getCpuFrequencyMhz()),
+                  static_cast<unsigned>(pm_err));
+#endif
+
     g_board = gaia_flux::hal::get_board_config();
     if (g_board.i2c_power_pin >= 0) {
         pinMode(g_board.i2c_power_pin, OUTPUT);
         digitalWrite(g_board.i2c_power_pin, HIGH);
     }
-    if (g_board.neopixel_power_pin >= 0) {
+    if (g_board.i2c_power_pin_alt >= 0) {
+        pinMode(g_board.i2c_power_pin_alt, OUTPUT);
+        digitalWrite(g_board.i2c_power_pin_alt, HIGH);
+    }
+    if (g_board.neopixel_power_pin >= 0 &&
+        g_board.neopixel_power_pin != g_board.i2c_power_pin &&
+        g_board.neopixel_power_pin != g_board.i2c_power_pin_alt) {
         pinMode(g_board.neopixel_power_pin, OUTPUT);
-        digitalWrite(g_board.neopixel_power_pin, HIGH);
+        digitalWrite(g_board.neopixel_power_pin, LOW);
     }
     pinMode(g_board.lid_reed_pin, INPUT_PULLUP);
     pinMode(g_board.servo_pwr_pin, OUTPUT);
-    digitalWrite(g_board.servo_pwr_pin, LOW);
+    digitalWrite(g_board.servo_pwr_pin, gaia_flux::hal::servo_pwr_level(false));
     pinMode(g_board.servo_pwm_pin, OUTPUT);
     digitalWrite(g_board.servo_pwm_pin, LOW);
+    gaia_flux::hal::servo_safe_power_off(g_board);
     gaia_flux::hal::set_mixing_fan(g_board, false);
 
     // Hardware task watchdog (60 s; idle_core_mask = 0 prevents false IDLE panics during SD/TLS I/O)
@@ -1084,16 +1171,20 @@ void setup() {
 
     load_config();
     g_lfs_ok = LittleFS.begin(true, "/littlefs", 10, "littlefs");
+    SPI.begin(g_board.sd_sck_pin, g_board.sd_miso_pin, g_board.sd_mosi_pin, g_board.sd_cs_pin);
     g_sd_ok  = SD.begin(g_board.sd_cs_pin);
     Serial.printf("[GAIA-FLUX] Storage: LittleFS=%d MicroSD=%d\n", g_lfs_ok ? 1 : 0, g_sd_ok ? 1 : 0);
 
     reinit_i2c_bus(false);
 
     int64_t rtc_ep = 0;
-    g_has_ds3231 = ds3231_read_epoch(rtc_ep);
-    if (g_has_ds3231) {
+    g_has_ds3231 = ds3231_present();
+    g_ds3231_time_valid = g_has_ds3231 && ds3231_read_epoch(rtc_ep);
+    if (g_ds3231_time_valid) {
         struct timeval tv{static_cast<time_t>(rtc_ep), 0};
         settimeofday(&tv, nullptr);
+    } else if (g_has_ds3231) {
+        Serial.println("[GAIA-FLUX] WARN: DS3231 OSF=1 or clock unset -> run SET_TIME <epoch>");
     }
 
     g_has_sht45 = sht45_init_and_verify();
@@ -1101,9 +1192,8 @@ void setup() {
     g_has_scd41 = scd41_init_and_verify();
     ads1115_detect();
 
-    // Ensure lid starts safely OPEN (0 mA hold) on boot
-    gaia_flux::hal::servo_move_pulse_us(g_board, kServoOpenPulseUs);
-    delay(1800);
+    // Ensure lid starts safely OPEN (0 mA hold) with full 1.5 s recovery hold in case brownout left it closed
+    gaia_flux::hal::servo_ramp_to_pulse_us(g_board, kServoOpenPulseUs, 1500U);
     gaia_flux::hal::servo_safe_power_off(g_board);
 
     // Initialize Read-Only BLE 5.0 Extended Advertising + Legacy Fallback (if enabled in NVS)
@@ -1113,7 +1203,7 @@ void setup() {
                           static_cast<unsigned long>(g_pcfg.node_uid));
         }
     }
-    Serial.println("[GAIA-FLUX] Init complete. Type STATUS, FANTEST, TEST_CLOSE, TEST_OPEN, SET_BLE ON|OFF, or SET_TIME <epoch>.");
+    Serial.println("[GAIA-FLUX] Init complete. Type STATUS, FANTEST, TEST_CLOSE, TEST_OPEN, SET_COLLAR_STD, SET_TGS_WARMUP_BYPASS ON|OFF, SET_BLE ON|OFF, or SET_TIME <epoch>.");
 }
 
 void loop() {
@@ -1169,26 +1259,47 @@ void loop() {
     }
 
     if (out.sample_sensors) {
-        if (g_last_sample_us == 0ULL || (now_us - g_last_sample_us) >= kSamplePeriodUs) {
-            g_last_sample_us = now_us;
+        const uint64_t interval_us =
+            g_pcfg.quiet_interleave_mode ? kQuietInterleaveMixUs : kSamplePeriodUs;
+        if (g_last_sample_us == 0ULL || (now_us - g_last_sample_us) >= interval_us) {
             collect_one_closure_sample();
+            // Stamp AFTER collect_one_closure_sample() finishes so Quiet-Interleave runs the
+            // mixing fan for a full 4.0 s (~44% duty cycle) between blocking 5 s single-shot reads!
+            g_last_sample_us = uptime_us();
         }
     }
 
     // Closure opened & ready to compute OLS/HMR/ebullition fluxes and commit CSV logs!
     if (out.commit_log_now) {
         gaia_flux::ChamberConfig ccfg{};
-        ccfg.volume_m3     = (g_pcfg.chamber_vol_l / 1000.0) + (g_pcfg.collar_height_cm / 100.0) * g_pcfg.collar_area_m2;
+        ccfg.volume_m3 = gaia_flux::total_chamber_volume_m3(
+            g_pcfg.chamber_vol_l, g_pcfg.collar_height_cm, g_pcfg.collar_area_m2);
         ccfg.area_m2       = g_pcfg.collar_area_m2;
         ccfg.collar_age_hr = g_pcfg.collar_age_hr;
         gaia_flux::FluxClosureSummary summary =
             gaia_flux::analyze_flux_closure(g_closure_buf.data(), g_closure_count, ccfg);
         if (g_pcfg.quiet_interleave_mode) summary.qa_flags |= gaia_flux::FLUX_QA_FAN_ACOUSTIC_FB;
+        if (g_has_ads1115 && !g_ads1115_counterfeit && !g_tgs_warmup_bypass &&
+            uptime_s() < gaia_flux::kTgsWarmupSec) {
+            summary.qa_flags |= gaia_flux::FLUX_QA_TGS_WARMUP;
+        }
         if (GAIA_FW_DIRTY != 0 || std::strcmp(GAIA_FW_CHANNEL, "official") != 0) {
             summary.qa_flags |= gaia_flux::FLUX_QA_CUSTOM_FIRMWARE;
         }
         persist_closure_files(ccfg, summary);
     }
 
-    delay(50);
+    if (g_fsm.state() == gaia_flux::ChamberState::kIdleOpen) {
+#ifdef ARDUINO_ARCH_ESP32
+        // True light sleep when field-autonomous with BLE disabled & USB host unplugged (<2 mA)
+        if (!g_pcfg.ble_enabled && !Serial) {
+            esp_sleep_enable_timer_wakeup(1000000ULL);
+            esp_light_sleep_start();
+            return;
+        }
+#endif
+        delay(250);
+    } else {
+        delay(50);
+    }
 }

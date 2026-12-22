@@ -24,8 +24,11 @@ import {
   getPowerTiers,
   HARD_SAFETY_RULES,
   MAINTENANCE_CADENCE,
+  McuOption,
   MeasurementMode,
   PowerTierId,
+  REQUIRED_TOOLS,
+  TGS2611_ASCII_SCHEMATIC,
   VALIDATION_WEEKENDS,
   WEATHER_LIMITS,
 } from '../data/sensorsAlphaData';
@@ -34,7 +37,7 @@ interface SensorsAlphaViewProps {
   githubUrl: string;
 }
 
-const STORAGE_KEY = 'gaia_flux_bom_checked_v1';
+const STORAGE_KEY = 'gaia_flux_bom_checked_v2';
 
 interface LightboxState {
   src: string;
@@ -52,6 +55,7 @@ function formatPriceRange(min: number, max: number): string {
 
 export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl }) => {
   const [mode, setMode] = useState<MeasurementMode>('co2_core');
+  const [mcu, setMcu] = useState<McuOption>('feather_s3');
   const [floatingKit, setFloatingKit] = useState<boolean>(false);
   const [powerTierId, setPowerTierId] = useState<PowerTierId>('solar_global_south');
   const [copiedMd, setCopiedMd] = useState<boolean>(false);
@@ -72,7 +76,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(checkedMap));
     } catch {
-      // Ignore storage quota / private-browsing errors
+      // Ignore storage errors
     }
   }, [checkedMap]);
 
@@ -88,23 +92,31 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
     return () => window.removeEventListener('keydown', onKey);
   }, [lightbox]);
 
-  const powerTiers = useMemo(() => getPowerTiers(mode), [mode]);
+  const powerTiers = useMemo(() => getPowerTiers(mode, mcu), [mode, mcu]);
   const selectedPower = useMemo(
     () => powerTiers.find((t) => t.id === powerTierId) || powerTiers[0],
     [powerTiers, powerTierId]
   );
 
   const activeItems = useMemo<BomItem[]>(() => {
-    const allowedCategories = new Set<BomItem['category']>(['core']);
+    const allowedCategories = new Set<BomItem['category']>([
+      'core',
+      mcu === 'feather_s3' ? 'mcu_feather' : 'mcu_devkitc',
+    ]);
     if (mode === 'co2_ch4_wetland') allowedCategories.add('ch4');
     if (floatingKit) allowedCategories.add('floating');
     if (powerTierId === 'wall_bench') allowedCategories.add('power_wall');
     else if (powerTierId === 'solar_global_south') {
-      allowedCategories.add(mode === 'co2_ch4_wetland' ? 'power_g2' : 'power_g1');
+      if (mode === 'co2_ch4_wetland') {
+        allowedCategories.add('power_g2');
+        allowedCategories.add(mcu === 'devkitc_s3' ? 'power_g2_60w' : 'power_g2_50w');
+      } else {
+        allowedCategories.add('power_g1');
+      }
     } else if (powerTierId === 'solar_plug_play') allowedCategories.add('power_w1');
     else if (powerTierId === 'solar_cold_agm') allowedCategories.add('power_cold');
     return BOM_ITEMS.filter((item) => allowedCategories.has(item.category));
-  }, [mode, floatingKit, powerTierId]);
+  }, [mode, mcu, floatingKit, powerTierId]);
 
   const totals = useMemo(() => {
     let minSum = 0;
@@ -133,23 +145,25 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
     setCheckedMap({});
   };
 
-  const buildLabel = `${mode === 'co2_core' ? 'Soil CO₂ Core (100% Solderless)' : 'Wetland CO₂ + CH₄'}${
-    floatingKit ? ' + Floating Collar' : ''
+  const mcuLabel = mcu === 'feather_s3' ? 'Feather ESP32-S3' : 'ESP32-S3-DevKitC-1';
+  const buildLabel = `${mode === 'co2_core' ? 'Soil CO₂ Core' : 'Wetland CO₂ + CH₄'} · ${mcuLabel}${
+    floatingKit ? ' + OD 520 mm Floating Collar' : ''
   } · ${selectedPower.title}`;
 
   const copyMarkdownList = async () => {
     const lines = [
-      `# GAIA Open Flux Chamber v1 (ALPHA · Pre-Bench) — Shopping Checklist`,
+      `# GAIA Open Flux Chamber v1 (Rev 2 Alpha · Pre-Bench) — Shopping Checklist`,
       `Configuration: ${buildLabel}`,
-      `Estimated Total: ~$${Math.round(totals.minSum)}–$${Math.round(totals.maxSum)} USD`,
+      `Estimated Single-Unit Street Total: ~$${Math.round(totals.minSum)}–$${Math.round(totals.maxSum)} USD (plus ~$20–$40 shipping & optional $45–$100 3D print service if no printer)`,
       ``,
       ...activeItems.map((it) => {
         const mark = checkedMap[it.id] ? 'x' : ' ';
         const price = formatPriceRange(it.priceMin, it.priceMax);
-        return `- [${mark}] **${it.role}** — ${it.partName} (\`${it.sku}\`, ${price}) — ${it.vendorUrl}`;
+        const links = it.vendorLinks.map((v) => `[${v.label}](${v.url})`).join(' · ');
+        return `- [${mark}] **${it.role}** — ${it.partName} (\`${it.sku}\`, ${price}) — ${links}`;
       }),
       ``,
-      `> ALPHA NOTICE: Pre-bench specification. Never use silicone near TGS2611-E00; keep batteries dry-shore ≥2.0 m downwind; never charge standard LiFePO₄ below 0 °C.`,
+      `> ALPHA NOTICE: Pre-bench specification requiring minimal through-hole soldering (~15–43 large pins, zero SMD). Never use silicone near TGS2611-E00; keep Box 1 dry-shore ≥2.0 m downwind; never charge standard LiFePO₄ < 0 °C.`,
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -163,7 +177,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
   const downloadCsv = () => {
     const escCsv = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
     const rows = [
-      ['Checked', 'Slot', 'Role', 'Part Name', 'SKU', 'Est. Price Min (USD)', 'Est. Price Max (USD)', 'Vendor URL', 'Notes'],
+      ['Checked', 'Slot', 'Role', 'Part Name', 'SKU', 'Est. Price Min (USD)', 'Est. Price Max (USD)', 'Vendor URLs', 'Notes'],
       ...activeItems.map((it) => [
         checkedMap[it.id] ? 'YES' : 'NO',
         it.slot,
@@ -172,7 +186,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
         it.sku,
         it.priceMin.toFixed(2),
         it.priceMax.toFixed(2),
-        it.vendorUrl,
+        it.vendorLinks.map((v) => `${v.label}: ${v.url}`).join(' | '),
         it.note,
       ]),
     ];
@@ -181,34 +195,37 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `gaia-flux-chamber-alpha-bom-${mode}-${powerTierId}.csv`;
+    a.download = `gaia-flux-chamber-alpha-bom-${mode}-${mcu}-${powerTierId}${floatingKit ? '-floating' : ''}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   const dynamicSafetyPills = useMemo(() => {
     const pills = [...selectedPower.safetyPills];
+    if (mcu === 'devkitc_s3') {
+      pills.push('DevKitC-1: PID 4209 Red -> 3V3 ONLY; plug USB-C into UART port');
+    }
     if (mode === 'co2_ch4_wetland') {
-      pills.push('ZERO silicone anywhere (poisons TGS2611-E00)');
+      pills.push('ZERO silicone anywhere (poisons TGS2611-E00); ~22 perfboard solder joints');
     }
     if (floatingKit) {
-      pills.push('Keep battery & panel on dry shore (never on EVA float)');
+      pills.push('Keep Box 1 & solar panel on dry shore; mount Box 2 at 180° counterweight');
     }
     return pills;
-  }, [selectedPower, mode, floatingKit]);
+  }, [selectedPower, mode, mcu, floatingKit]);
 
   const harvestBarMax = selectedPower.harvest1PshWhDay
-    ? Math.max(selectedPower.loadWhDay, selectedPower.harvest1PshWhDay, 1) * 1.1
+    ? Math.max(selectedPower.loadWhDay, selectedPower.harvest1PshWhDay, 1) * 1.12
     : 1;
 
   return (
     <main className="sensors-page">
       {/* Print-only shop sheet header */}
       <div className="print-only-header">
-        <strong>GAIA Open Flux Chamber v1 (ALPHA · PRE-BENCH SPECIFICATION)</strong>
+        <strong>GAIA Open Flux Chamber v1 (REV 2 ALPHA · PRE-BENCH SPECIFICATION)</strong>
         <div>Selected Build: {buildLabel}</div>
         <div>
-          Estimated Total: ~${Math.round(totals.minSum)}–${Math.round(totals.maxSum)} USD · Source: gaiatippingobservatory.com/sensors
+          Estimated Single-Unit Street Total: ~${Math.round(totals.minSum)}–${Math.round(totals.maxSum)} USD (+ shipping) · gaiatippingobservatory.com/sensors
         </div>
       </div>
 
@@ -218,19 +235,19 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
           <div className="sensors-eyebrow-row">
             <span className="alpha-eyebrow-pill">
               <AlertTriangle size={13} />
-              <span>ALPHA · PRE-BENCH SPECIFICATION v1.0</span>
+              <span>ALPHA · REV 2 PRE-BENCH SPECIFICATION</span>
             </span>
-            <span className="neutral-meta-pill">CERN-OHL-P-2.0 / MIT · ZERO-SOLDERING CO₂ CORE</span>
+            <span className="neutral-meta-pill">CERN-OHL-P-2.0 / MIT · MINIMAL THROUGH-HOLE SOLDERING (ZERO SMD)</span>
           </div>
 
           <h1 className="sensors-h1">
             Open Field Sensors: Measuring Earth&rsquo;s Breath Where Satellites Can&rsquo;t See
           </h1>
           <p className="sensors-lead">
-            Parts lists, illustrated wiring guides, and weatherproofing plans for the{' '}
-            <strong>GAIA Open Flux Chamber v1</strong>—published openly in <strong>Alpha</strong> before a
-            single physical unit has been built, so makers, wetland scientists, and engineers can inspect the
-            physics and co-improve the design before v1.0 locks.
+            Adversarially audited parts lists, wiring schematics, CAD, and weatherproofing guides for the{' '}
+            <strong>GAIA Open Flux Chamber v1 (Rev 2 Alpha)</strong>—published openly in <strong>Alpha</strong>{' '}
+            before a single physical unit has been assembled, so makers, wetland scientists, and engineers can
+            inspect the physics and co-improve the design before v1.0 locks.
           </p>
 
           {/* Prominent Uncollapsed Alpha Disclaimer + 3-Stage Graduation Bar */}
@@ -240,27 +257,29 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                 <div className="alpha-banner-kicker">ALPHA QUALITY — NOT BETA, NOT A RELEASE</div>
                 <p className="alpha-banner-copy">
                   We are publishing these plans <strong>before</strong> physically assembling, bench-testing, or
-                  field-validating the hardware. Early builders are co-experimenters: expect mechanical fit
-                  refinements, wiring adjustments, and firmware updates once physical prototypes meet real soil,
-                  rain, and marsh water.
+                  field-validating a single prototype. Early builders are co-experimenters: expect mechanical fit
+                  refinements, wiring adjustments, and firmware updates once physical units meet real soil, rain,
+                  and marsh water.
                 </p>
               </div>
             </div>
 
             <ul className="alpha-bullets">
               <li>
-                <strong>No physical unit built yet:</strong> Mechanical seals, Mylar solar-heating limits, fan
-                acoustics, and empirical <code>TGS2611-E00</code> methane floors are pre-bench specifications—never
-                use this prototype as an indoor air-quality or life-safety gas alarm.
+                <strong>Honest soldering scope:</strong> All 4–5 gas/environmental sensors are plug-and-play{' '}
+                <strong>STEMMA QT</strong> (zero tiny SMD parts), while verified low-quiescent regulators (
+                <code>Pololu #2850/#4092/#2809</code>) require <strong>~15–43 large, beginner-friendly through-hole solder joints</strong>{' '}
+                (optional CH₄ perfboard adds ~22 joints; a pre-assembled v1.1 Carrier PCB is planned, not yet published).
               </li>
               <li>
-                <strong>Public network ingestion is gated:</strong> No signed <code>sensor-v1.0.0</code> release or
-                live <code>VERIFIED_NETWORK</code> upload endpoint is active during Alpha. Community chambers never
-                alter <code>GAIA-HSMC</code> global tipping alerts.
+                <strong>No physical unit built yet &amp; public ingestion gated:</strong> Mechanical seals, foil
+                thermal limits, and empirical <code>TGS2611-E00</code> methane floors are pre-bench specs. No signed{' '}
+                <code>sensor-v1.0.0</code> release or live upload endpoint is active during Alpha, and community
+                chambers never alter <code>GAIA-HSMC</code> global tipping alerts. Never use as a life-safety alarm.
               </li>
               <li>
                 <strong>Epistemic scope:</strong> Lean 4 machine-checks the exact real-valued equations (
-                <code>89</code> theorems across <code>5</code> modules, including <code>15</code> flux-chamber
+                <code>90</code> theorems across <code>5</code> modules, including <code>16</code> flux-chamber
                 theorems in <code>FluxChamber_Physics.lean</code>, zero <code>sorry</code>s, standard axioms
                 only)—<em>not</em> unbuilt physical drift, firmware runtime execution, or field weather durability.
               </li>
@@ -275,7 +294,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                 </div>
                 <div className="stage-title">Alpha · Pre-Bench Spec</div>
                 <div className="stage-desc">
-                  CAD, BOM, firmware, Lean 4 math &amp; virtualized AOSP BLE complete. <strong>0 physical units built.</strong>
+                  Adversarially audited Rev 2 CAD/BOM/firmware, Lean 4 (90/90) &amp; virtualized AOSP BLE. <strong>0 physical units built.</strong>
                 </div>
               </div>
               <div className="stage-step">
@@ -327,12 +346,13 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                 <div className="essay-num">02</div>
                 <h3>Turning Drift Into Signal by Measuring Earth&rsquo;s Breath</h3>
                 <p>
-                  An automated soil and floating-wetland flux chamber (~$154 for the solderless CO₂ core; ~$195 with
-                  the methane module, plus power) flips the physics. Every half-hour, a reflective dome seals a
-                  known 5.4–6.3 L pocket of air over soil, peat, thawing ground, or marsh water for 8–15 minutes,
-                  balanced by a thin Xu pressure-equalizing vent. By tracking the <em>rate of change</em> per minute
-                  (<code>dC/dt</code>), steady sensor drift cancels out mathematically, leaving{' '}
-                  <em>net ecosystem flux</em>—at roughly a hundredth the cost of a $30,000 commercial laser analyzer.
+                  An automated soil and floating-wetland flux chamber (~$282–$298 single-unit CO₂ core including
+                  dual-rail power, 2nd IP65 dry electronics pod, cables &amp; conformal coat; +$49 for CH₄, plus
+                  wall or solar kit) flips the physics. Every half-hour, a reflective dome seals a known 4.8–5.5 L
+                  pocket of air over soil, peat, or marsh water for 8–15 minutes with a pressure-equalizing Xu
+                  baffle. Tracking the <em>rate of change</em> (<code>dC/dt</code>) cancels steady sensor drift
+                  mathematically, delivering real <em>net ecosystem flux</em> at ~1/50th to 1/100th the cost of a
+                  $15,000–$30,000 commercial laser analyzer.
                 </p>
               </article>
 
@@ -357,10 +377,11 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
       <section className="sensors-section sensors-section-alt" id="configurator">
         <div className="ed-container">
           <div className="section-kicker">INTERACTIVE BUILD WORKBENCH</div>
-          <h2 className="sensors-h2">Configure Your Alpha Sensor &amp; Solar Kit</h2>
+          <h2 className="sensors-h2">Configure Your Alpha Sensor, MCU &amp; Solar Kit</h2>
           <p className="sensors-sub">
-            Pick your measurement target and climate power tier. Costs, parts, daily Watt-hour energy margins
-            (machine-checked in Lean 4 Theorem F7.2 at 48 closures/day), and safety callouts update automatically.
+            Choose your measurement target, ESP32-S3 board, and climate power tier. Single-unit street totals,
+            exact Lean 4 Theorem F7.5 daily Watt-hour margins (48 closures/day including realistic MCU idle), and
+            safety callouts update live.
           </p>
 
           <div className="config-layout">
@@ -376,11 +397,11 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                   >
                     <div className="choice-top">
                       <span className="choice-title">Soil CO₂ Core</span>
-                      <span className="choice-pill emerald">100% Solderless</span>
+                      <span className="choice-pill emerald">~15–43 Large Pins</span>
                     </div>
-                    <div className="choice-price">~$154.35 core + $26–$34 power rails</div>
+                    <div className="choice-price">~$282–$298 complete hardware core</div>
                     <p className="choice-desc">
-                      SCD-41 CO₂ + SHT45 PTFE + BMP580 barometer + DS3231 RTC + MicroSD. Wago 221 &amp; screwdriver only.
+                      SCD-41, SHT45 PTFE, BMP580, DS3231, MicroSD, Pololu #2809/#2850/#4092, Box 2 IP65 pod, cables &amp; MG 419D coat.
                     </p>
                   </button>
 
@@ -392,11 +413,11 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                   >
                     <div className="choice-top">
                       <span className="choice-title">Wetland CO₂ + CH₄</span>
-                      <span className="choice-pill cerulean">+$37–$41</span>
+                      <span className="choice-pill amber">REQUIRES SOLDERING</span>
                     </div>
-                    <div className="choice-price">Adds ADS1115 + Figaro TGS2611-E00</div>
+                    <div className="choice-price">+$48.50 (ADS1115 + TGS2611-E00)</div>
                     <p className="choice-desc">
-                      Detects wetland, peatland &amp; compost CH₄ fluxes + ebullition. Optional JLCPCB Carrier PCB (~$6–$9) keeps assembly solderless.
+                      Adds ~22 perfboard through-hole joints (v1.1 Carrier PCB planned, not yet published). Targets wetland/compost CH₄ hotspots.
                     </p>
                   </button>
                 </div>
@@ -409,17 +430,54 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                   />
                   <div>
                     <div className="addon-title">
-                      Add Floating Wetland Collar Kit <span className="mono">(+$6–$10)</span>
+                      Add Upgraded OD 520 mm Floating Wetland Collar Kit <span className="mono">(+$35–$45)</span>
                     </div>
                     <div className="addon-desc">
-                      Closed-cell EVA flotation donut + 120 mm PVC water-seal skirt + 300 g 316SS ballast ring + shore tether.
+                      OD 520×90 mm EVA float (&gt;2.8× righting stiffness) + rigid ASA/HDPE clamp rings + 150 mm skirt + 600–800 g 316SS ballast + shore tether.
                     </div>
                   </div>
                 </label>
               </div>
 
               <div className="config-group">
-                <div className="config-group-label">2. Power &amp; Climate Tier</div>
+                <div className="config-group-label">2. Microcontroller Board</div>
+                <div className="mode-grid">
+                  <button
+                    type="button"
+                    className={`choice-card ${mcu === 'feather_s3' ? 'selected' : ''}`}
+                    onClick={() => setMcu('feather_s3')}
+                    aria-pressed={mcu === 'feather_s3'}
+                  >
+                    <div className="choice-top">
+                      <span className="choice-title">Adafruit Feather ESP32-S3</span>
+                      <span className="choice-pill emerald">PRIMARY SOLAR</span>
+                    </div>
+                    <div className="choice-price">$32.45 (PID 5477 + Terminal Wing 2926)</div>
+                    <p className="choice-desc">
+                      Native USB, &lt;2 mA sleep floor, built-in STEMMA QT port. Smallest solar panels &amp; longest battery autonomy.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`choice-card ${mcu === 'devkitc_s3' ? 'selected' : ''}`}
+                    onClick={() => setMcu('devkitc_s3')}
+                    aria-pressed={mcu === 'devkitc_s3'}
+                  >
+                    <div className="choice-top">
+                      <span className="choice-title">ESP32-S3-DevKitC-1 + Shield</span>
+                      <span className="choice-pill cerulean">GLOBAL BUDGET</span>
+                    </div>
+                    <div className="choice-price">$17.00 (~15 joints only · +2.68 Wh/d)</div>
+                    <p className="choice-desc">
+                      Pre-soldered MCU headers sold globally; adds +2.68 Wh/d AMS1117+CP2102N idle (explicitly budgeted in solar tiers!).
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              <div className="config-group">
+                <div className="config-group-label">3. Power &amp; Climate Tier (Includes Shore Box 1 IP65)</div>
                 <div className="power-grid">
                   {powerTiers.map((tier) => (
                     <button
@@ -445,12 +503,15 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
 
             {/* Sticky Live Build Summary Card */}
             <aside className="summary-card" aria-label="Selected Build Summary">
-              <div className="summary-kicker">LIVE BUILD SUMMARY</div>
+              <div className="summary-kicker">LIVE SINGLE-UNIT STREET ESTIMATE</div>
               <div className="summary-total">
                 ~${Math.round(totals.minSum)}–${Math.round(totals.maxSum)}
                 <span className="summary-currency"> USD</span>
               </div>
               <div className="summary-config-name">{buildLabel}</div>
+              <div className="energy-note" style={{ marginTop: 6 }}>
+                Plus ~$20–$40 multi-vendor shipping (consolidate on DigiKey/Mouser) &amp; ~$45–$100 if outsourcing 3D prints. Batch of 5 saves ~$35/unit on shared consumables.
+              </div>
 
               <div className="summary-divider" />
 
@@ -518,7 +579,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
         <div className="ed-container">
           <div className="bom-header">
             <div>
-              <div className="section-kicker">VERIFIED PARTS &amp; DIRECT VENDOR LINKS</div>
+              <div className="section-kicker">VERIFIED REV 2 PARTS &amp; DIRECT VENDOR LINKS</div>
               <h2 className="sensors-h2" style={{ marginTop: 4, marginBottom: 6 }}>
                 Your Custom Parts List ({activeItems.length} items)
               </h2>
@@ -596,14 +657,19 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
 
                   <div className="bom-right">
                     <div className="bom-price mono">{formatPriceRange(item.priceMin, item.priceMax)}</div>
-                    <a
-                      href={item.vendorUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="bom-vendor-link"
-                    >
-                      <span>{item.vendorLabel}</span>
-                    </a>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
+                      {item.vendorLinks.map((vl) => (
+                        <a
+                          key={vl.url + vl.label}
+                          href={vl.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="bom-vendor-link"
+                        >
+                          <span>{vl.label}</span>
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 </div>
               );
@@ -611,11 +677,25 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
           </div>
 
           <div className="banned-parts-strip">
-            <strong>Hardware Traps to Avoid:</strong> Never use unmodified SparkFun Qwiic <code>2.2 kΩ</code> boards
-            (pushes I²C sink current to <code>3.93 mA &gt; 3.00 mA</code>), <code>TGS2611-C00</code> (unfiltered),{' '}
-            <code>CN3791</code> (1S 4.2 V Li-ion—burns on 12 V), $8 backlit-LCD blue PWM bricks (<code>7.2 Wh/d</code>{' '}
-            idle waste), relay+LED <code>XH-M609</code> LVD modules, 5 V USB power banks (auto-shutoff), or{' '}
-            <code>Hobbywing 3A UBEC</code> (<code>26 V</code> max) on solar.
+            <strong>Hardware Traps to Avoid:</strong> Never use generic <code>$3</code> 5 V opto-relays (fail on
+            3.3 V GPIO &amp; weld contacts), unmodified SparkFun Qwiic <code>2.2 kΩ</code> boards (
+            <code>3.93 mA &gt; 3.00 mA</code> I²C fail), <code>TGS2611-C00</code>, <code>CN3791</code> (1S 4.2 V
+            Li-ion—burns on 12 V), $8 backlit-LCD blue PWM bricks (<code>7.2 Wh/d</code> idle waste), cheap potted
+            12→5 V Amazon bucks (<code>10–25 mA</code> idle bleed), 5 V USB power banks, <code>$4</code> USB-C
+            blockers, 5 V LDO Catalex SD boards on 3.3 V, <code>Pololu #2808</code> (20 V max — use <code>#2809</code>{' '}
+            40 V SV!), or <code>Hobbywing 3A UBEC</code> on solar.
+          </div>
+
+          {/* Required Tools Checklist */}
+          <div className="integrity-box" style={{ marginTop: 18 }}>
+            <div className="integrity-title">
+              <Wrench size={15} /> Required Bench Tools (Disclosed Upfront)
+            </div>
+            <ul>
+              {REQUIRED_TOOLS.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
@@ -641,14 +721,15 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
         </div>
       </section>
 
-      {/* 3 ILLUSTRATED STEP-BY-STEP ASSEMBLY PHASES */}
+      {/* 3 ILLUSTRATED STEP-BY-STEP ASSEMBLY PHASES + TGS2611 SCHEMATIC */}
       <section className="sensors-section" id="assembly-guide">
         <div className="ed-container">
-          <div className="section-kicker">ILLUSTRATED BUILD WALKTHROUGH</div>
-          <h2 className="sensors-h2">Three-Phase Assembly &amp; Outdoor Setup</h2>
+          <div className="section-kicker">ILLUSTRATED REV 2 BUILD WALKTHROUGH</div>
+          <h2 className="sensors-h2">Three-Phase Assembly &amp; 2-Box Outdoor Setup</h2>
           <p className="sensors-sub">
-            Designed for lightly technical builders with zero soldering on the CO₂ core. Tap any illustration to
-            open the 1×/2× zoom viewer for fine wiring and drip-loop details.
+            Tap any illustration to open the 1×/2× zoom viewer. All diagrams are paired with exact Rev 2
+            adversarial-audit specifications (hollow EPDM D-bulb, TB-1510 Star Ground, Pololu #2809 solid-state
+            switch, and Box 1 + Box 2 weatherproofing).
           </p>
 
           <div className="phases-stack">
@@ -692,6 +773,32 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                 </div>
               </article>
             ))}
+          </div>
+
+          {/* Exact TGS2611-E00 2:1 Tapped Divider Schematic */}
+          <div className="integrity-box" style={{ marginTop: 26 }}>
+            <div className="integrity-title">
+              <ShieldCheck size={15} /> Optional CH₄ Module — Exact TGS2611-E00 2:1 Tapped Divider Schematic (Caps AIN0 ≤ 2.625 V &lt; 3.30 V VDD)
+            </div>
+            <p style={{ fontSize: 13.2, color: 'var(--ed-ink-secondary)', margin: '0 0 10px' }}>
+              Never wire Figaro&rsquo;s single 10 kΩ datasheet circuit into a 3.3 V ADS1115 (over-volts AIN0 to 4.17 V!).
+              Use this exact 4-resistor 2:1 tapped divider with dual single-ended ratiometric readout:
+            </p>
+            <pre
+              className="mono"
+              style={{
+                margin: 0,
+                padding: '14px 16px',
+                borderRadius: 8,
+                background: '#102330',
+                color: '#eef4fa',
+                fontSize: 11.5,
+                lineHeight: 1.5,
+                overflowX: 'auto',
+              }}
+            >
+              {TGS2611_ASCII_SCHEMATIC}
+            </pre>
           </div>
         </div>
       </section>
@@ -764,11 +871,10 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
         </div>
       </section>
 
-      {/* OPEN SENSOR NETWORK, DATA INTEGRITY & ANDROID COMPANION APP */}
+      {/* OPEN SENSOR NETWORK, 3-TIER QUARANTINE & ANDROID COMPANION APP */}
       <section className="sensors-section" id="open-network">
         <div className="ed-container">
           <div className="ecosystem-grid">
-            {/* Open Sensor Network & Integrity Policy */}
             <article className="eco-card">
               <div className="eco-head">
                 <span className="choice-pill emerald">
@@ -793,33 +899,36 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
 
               <div className="integrity-box">
                 <div className="integrity-title">
-                  <ShieldCheck size={15} /> Zero-DRM Firmware &amp; Two-Tier Scientific Quarantine (Post-Alpha)
+                  <ShieldCheck size={15} /> Zero-DRM Firmware &amp; 3-Tier Scientific Quarantine (Post-Alpha)
                 </div>
                 <p>
                   All firmware (<code>MIT</code>) and hardware (<code>CERN-OHL-P-2.0 / MIT</code>) have{' '}
-                  <strong>zero DRM and zero flash lockouts</strong>. Once physical validation unlocks v1.0 ingestion:
+                  <strong>zero DRM and zero flash lockouts</strong>. Matching <code>FLUX_PHYSICS_AND_CALIBRATION.md §7</code>,
+                  once physical validation unlocks v1.0 ingestion:
                 </p>
                 <ul>
                   <li>
-                    <strong><code>VERIFIED_NETWORK</code>:</strong> Requires official tagged CI builds verified by{' '}
-                    <code>SHA256SUMS.txt</code> + SLSA Level 3 Sigstore attestation <em>plus</em> mandatory raw
-                    5-second measurands independently recomputed server-side (preventing silent unit or
-                    humidity-gate bugs).
+                    <strong><code>Tier 0 — COMMUNITY_CUSTOM_UNVERIFIED</code> (Sandbox):</strong> Tinkerers building
+                    modified firmware from source are welcomed with automatic math-parity diff reports and fork-SHA
+                    privacy redaction—and can graduate improvements via open PR.
                   </li>
                   <li>
-                    <strong><code>COMMUNITY_CUSTOM_UNVERIFIED</code>:</strong> Tinkerers and researchers building
-                    modified firmware from source are warmly welcomed in an open sandbox tier with automatic
-                    math-parity diff reports and fork-SHA privacy redaction—and can graduate improvements via PR.
+                    <strong><code>Tier 1 — COMMUNITY_RAW_VERIFIED</code>:</strong> Official signed reproducible CI
+                    builds (<code>SHA256SUMS.txt</code> + SLSA Level 3 attestation) plus mandatory raw 5-second
+                    Level-0 measurands independently recomputed server-side.
                   </li>
                   <li>
-                    <strong>Hard Air-Gap:</strong> Neither tier ever alters <code>GAIA-HSMC</code> global tipping
+                    <strong><code>Tier 2 — REFERENCE_CALIBRATED</code>:</strong> Tier 1 units with published
+                    co-location inter-comparison against LI-COR, Picarro, or certified GC.
+                  </li>
+                  <li>
+                    <strong>Hard Air-Gap:</strong> None of Tiers 0–2 alter <code>GAIA-HSMC</code> global tipping
                     alerts, which remain fed strictly by authoritative primary feeds (NOAA GML, NASA GISTEMP, MERRA-2).
                   </li>
                 </ul>
               </div>
             </article>
 
-            {/* Mobile Companion App — Pending Physical Testing, Starting with Android */}
             <article className="eco-card">
               <div className="eco-head">
                 <span className="choice-pill amber">
@@ -846,14 +955,15 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
               <div className="ble-spec-strip">
                 <div>
                   <span className="wk-label">BLE Active RF TX Energy (Lean 4 F7.3–F7.4):</span>{' '}
-                  <span className="mono">0.01782 Wh/d</span> (&lt;1% of CO₂ core load at 4.0 s advertising; note
-                  empirical ESP32-S3 light-sleep modem retention ~0.04–0.08 Wh/d is verified on physical bench).
+                  <span className="mono">0.01782 Wh/d</span> (at 4.0 s advertising; note full Feather ESP32-S3
+                  light-sleep board idle floor of <code>~2 mA @ 5 V</code> and DevKitC-1's <code>~19 mA</code> board
+                  floor are explicitly included in the Rev 2 Theorem F7.5 solar budgets above).
                 </div>
               </div>
 
               <div className="collab-cta-box">
                 <div className="collab-cta-title">
-                  <Wrench size={15} /> Help Us Stress-Test Alpha Before v1.0 Locks
+                  <Wrench size={15} /> Help Us Stress-Test Rev 2 Alpha Before v1.0 Locks
                 </div>
                 <p>
                   Good open hardware gets built in public by critics as much as enthusiasts. Inspect the CAD,

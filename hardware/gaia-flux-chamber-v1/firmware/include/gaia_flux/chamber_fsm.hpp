@@ -59,26 +59,29 @@ struct FsmTiming {
     uint32_t max_servo_move_s = 4U;     // Hard 4.0 s stall cutoff!
     uint32_t deadband_s       = 90U;    // 90 s SCD41 diffusive lag deadband
     uint32_t measure_s        = 480U;   // 8 min active closure
+    uint32_t min_open_move_s  = 3U;     // >= 3.0 s so 2.5 s smooth ramp reaches 110 deg backstop
 };
+
+/// Unbiased sample standard deviation (n >= 3) for SCD41 acoustic self-test reporting.
+inline double compute_sample_stddev(const double* a, std::size_t n) noexcept {
+    if (a == nullptr || n < 3U) return 0.0;
+    double m = 0.0;
+    for (std::size_t i = 0; i < n; ++i) m += a[i];
+    m /= static_cast<double>(n);
+    double v = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double d = a[i] - m;
+        v += d * d;
+    }
+    return std::sqrt(v / static_cast<double>(n - 1U));
+}
 
 /// Automated SCD41 acoustic self-test: compares Fan-ON vs Fan-OFF std dev.
 /// Returns true if Quiet-Interleave Single-Shot fallback must be activated!
 inline bool should_enable_quiet_interleave(const double* fan_off, std::size_t n_off,
                                            const double* fan_on, std::size_t n_on) noexcept {
-    auto stddev = [](const double* a, std::size_t n) -> double {
-        if (a == nullptr || n < 3U) return 0.0;
-        double m = 0.0;
-        for (std::size_t i = 0; i < n; ++i) m += a[i];
-        m /= static_cast<double>(n);
-        double v = 0.0;
-        for (std::size_t i = 0; i < n; ++i) {
-            const double d = a[i] - m;
-            v += d * d;
-        }
-        return std::sqrt(v / static_cast<double>(n - 1U));
-    };
-    const double s_off = stddev(fan_off, n_off);
-    const double s_on  = stddev(fan_on, n_on);
+    const double s_off = compute_sample_stddev(fan_off, n_off);
+    const double s_on  = compute_sample_stddev(fan_on, n_on);
     return s_on > std::max(15.0, 2.5 * s_off);
 }
 
@@ -171,9 +174,9 @@ public:
                 break;
 
             case ChamberState::kOpeningAndLog:
-                // ALWAYS drive open for >= 2 s (even when lid_closed_switch == false from a twig jam!)
-                // and up to max_servo_move_s (4 s) if the reed switch is still closed.
-                if (elapsed < 2U || (in.lid_closed_switch && elapsed < cfg_.max_servo_move_s)) {
+                // ALWAYS drive open for >= min_open_move_s (default 3 s so 2.5 s smooth ramp
+                // reaches 110 deg gravity backstop even after a twig jam!) and up to max_servo_move_s (4 s).
+                if (elapsed < cfg_.min_open_move_s || (in.lid_closed_switch && elapsed < cfg_.max_servo_move_s)) {
                     out.servo_mosfet_on = true;
                     out.command_open_lid = true;
                 } else {

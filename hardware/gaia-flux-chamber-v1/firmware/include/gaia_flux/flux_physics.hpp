@@ -27,6 +27,30 @@ constexpr double kMagnusC = 243.12;
 // Tier-2 TGS2611-E00 2:1 ratiometric divider (4 x 4.99 kOhm 0.1%)
 constexpr double kTgsLoadOhm = 9980.0;
 
+// TGS2611-E00 24-hour SnO2 burn-in warmup QA flag (bit 14 of uint16_t qa_flags)
+constexpr uint16_t FLUX_QA_TGS_WARMUP = 1U << 14;
+constexpr uint64_t kTgsWarmupSec      = 86400ULL;
+
+// Exact net dome-only cavity volumes (above PVC collar top rim, incl. 12.0 mm ring cavity
+// + 3.5 mm compressed hollow EPDM D-bulb gap + 110 mm frustum + 20 deg conical roof,
+// minus 0.150 L internal sensors/fan) aligned 1-to-1 with enclosure/flux_chamber_lid.scad!
+// Zero double-counting: V_total = (dome_net_vol_l / 1000) + (collar_height_cm / 100) * area_m2
+constexpr double kCollarAreaUs8Sch40M2 = 0.032270;  // US 8" Sch-40 (OD=219.1, ID=202.7 mm)
+constexpr double kDomeNetVolUs8Sch40L  = 3.893;     // + 5.0 cm collar (1.614 L) = 5.506 L
+constexpr double kCollarAreaUs8Sdr35M2 = 0.031794;  // US 8" SDR-35 (OD=213.4, ID=201.2 mm)
+constexpr double kDomeNetVolUs8Sdr35L  = 3.828;     // + 5.0 cm collar (1.590 L) = 5.418 L
+constexpr double kCollarAreaEuDn200M2  = 0.028413;  // EU DN200 SN4 (OD=200.0, ID=190.2 mm)
+constexpr double kDomeNetVolEuDn200L   = 3.371;     // + 5.0 cm collar (1.421 L) = 4.792 L
+
+inline double total_chamber_volume_m3(
+    double dome_net_vol_l,
+    double collar_height_cm,
+    double collar_area_m2) noexcept {
+    if (!(dome_net_vol_l > 0.0) || !(collar_area_m2 > 0.0)) return 0.0;
+    const double h_m = std::max(0.0, collar_height_cm) / 100.0;
+    return (dome_net_vol_l / 1000.0) + h_m * collar_area_m2;
+}
+
 inline double saturation_vapor_pressure_hpa(double temp_c) noexcept {
     if (temp_c <= -kMagnusC + 1.0) return 0.0;
     return kMagnusA * std::exp((kMagnusB * temp_c) / (temp_c + kMagnusC));
