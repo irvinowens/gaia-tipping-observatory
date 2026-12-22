@@ -12,7 +12,7 @@
 
 import { FieldValue } from 'firebase-admin/firestore';
 
-export const ALLOWED_ROUTES = new Set(['dispatch', 'globe', 'papers', 'mcp']);
+export const ALLOWED_ROUTES = new Set(['dispatch', 'globe', 'papers', 'mcp', 'sensors']);
 export const ALLOWED_PAPERS = new Set(['paper1', 'paper2']);
 export const ALLOWED_PAPER_ACTIONS = new Set(['print_pdf', 'github_critique', 'lean_proofs']);
 export const ALLOWED_REGIMES = new Set(['pessimistic', 'central', 'optimistic']);

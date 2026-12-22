@@ -64,7 +64,11 @@ CANONICAL_MCP_TOOLS = [
     "gaia_get_quarterly_review_log",
 ]
 
-VALID_PAGE_PATHS = {"/", "/globe", "/earth", "/3d", "/papers", "/research", "/mcp", "/api-portal", "/developers"}
+VALID_PAGE_PATHS = {
+    "/", "/globe", "/earth", "/3d", "/papers", "/research",
+    "/mcp", "/api-portal", "/developers",
+    "/sensors", "/hardware", "/field-sensors",
+}
 STATIC_ASSET_RE = re.compile(
     r"(^/assets/|\.(?:js|mjs|css|png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf|eot|map|webmanifest)$)",
     re.IGNORECASE,
@@ -660,7 +664,7 @@ def fetch_firestore_telemetry(now_utc: datetime, element_catalog: List[Dict[str,
 
         return {
             "scalars": scalars,
-            "routes": {r: maps["routes"].get(r, 0) for r in ("dispatch", "globe", "papers", "mcp")},
+            "routes": {r: maps["routes"].get(r, 0) for r in ("dispatch", "globe", "papers", "mcp", "sensors")},
             "devices": {d: maps["devices"].get(d, 0) for d in ("desktop", "mobile", "tablet")},
             "referrers": referrers,
             "elements": el_board,

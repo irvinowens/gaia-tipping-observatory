@@ -110,6 +110,7 @@ test('handleMcpRpc sanitizes internal errors and prompt focus strings', async ()
 test('privacy-first telemetry enforces strict allowlists and strips PII from referrers & UAs', () => {
   const validEls = new Set(['amazon_southern_eastern_arc', 'east_siberian_yedoma']);
   assert.equal(validateSiteEventPayload({ event: 'page_view', target: 'globe' }, validEls).ok, true);
+  assert.equal(validateSiteEventPayload({ event: 'page_view', target: 'sensors' }, validEls).ok, true);
   assert.equal(validateSiteEventPayload({ event: 'page_view', target: '../../admin' }, validEls).ok, false);
   assert.equal(validateSiteEventPayload({ event: 'element_inspect', target: 'amazon_southern_eastern_arc' }, validEls).ok, true);
   assert.equal(validateSiteEventPayload({ event: 'element_inspect', target: 'bogus_id' }, validEls).ok, false);

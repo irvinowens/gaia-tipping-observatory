@@ -1,8 +1,8 @@
 import React from 'react';
-import { BookOpen, Code2, Compass, Globe, Github, LogIn, LogOut } from 'lucide-react';
+import { BookOpen, Code2, Compass, Globe, Github, LogIn, LogOut, Radio } from 'lucide-react';
 import type { User } from 'firebase/auth';
 
-export type SiteRoute = 'dispatch' | 'globe' | 'papers' | 'mcp';
+export type SiteRoute = 'dispatch' | 'globe' | 'papers' | 'mcp' | 'sensors';
 
 interface SiteNavProps {
   route: SiteRoute;
@@ -15,11 +15,18 @@ interface SiteNavProps {
   githubUrl: string;
 }
 
-const NAV_ITEMS: Array<{ id: SiteRoute; label: string; shortLabel: string; icon: React.FC<{ size?: number }> }> = [
+const NAV_ITEMS: Array<{
+  id: SiteRoute;
+  label: string;
+  shortLabel: string;
+  icon: React.FC<{ size?: number }>;
+  badge?: string;
+}> = [
   { id: 'dispatch', label: 'Dispatch', shortLabel: 'Dispatch', icon: Compass },
   { id: 'globe', label: '3D Earth', shortLabel: '3D Earth', icon: Globe },
   { id: 'papers', label: 'Scientific Papers', shortLabel: 'Papers', icon: BookOpen },
   { id: 'mcp', label: 'MCP & API', shortLabel: 'MCP', icon: Code2 },
+  { id: 'sensors', label: 'Sensors', shortLabel: 'Sensors', icon: Radio, badge: 'ALPHA' },
 ];
 
 export const SiteNav: React.FC<SiteNavProps> = ({
@@ -69,6 +76,12 @@ export const SiteNav: React.FC<SiteNavProps> = ({
                 >
                   <Icon size={15} />
                   <span>{item.label}</span>
+                  {item.badge && (
+                    <>
+                      <span className="nav-alpha-pill">{item.badge}</span>
+                      <span className="nav-alpha-dot" aria-hidden="true" />
+                    </>
+                  )}
                 </button>
               );
             })}
@@ -135,7 +148,8 @@ export const SiteNav: React.FC<SiteNavProps> = ({
               onClick={() => onNavigate(item.id)}
               aria-current={route === item.id ? 'page' : undefined}
             >
-              <Icon size={19} />
+              {item.badge && <span className="mobile-alpha-dot" aria-hidden="true" />}
+              <Icon size={18} />
               <span>{item.shortLabel}</span>
             </button>
           );

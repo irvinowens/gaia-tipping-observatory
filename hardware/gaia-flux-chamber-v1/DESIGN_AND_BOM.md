@@ -29,7 +29,7 @@
 
 > **Zero-Soldering Promise:** The complete automated **$\text{CO}_2$ Flux Chamber** below requires **ZERO soldering** — every wire fastens with a small screwdriver, **Wago `221` lever-nuts**, or snap-in **STEMMA QT** cables. *(Note: standard Adafruit Feather/QT Py boards ship with un-soldered headers, so the primary zero-soldering MCU below is the factory pre-soldered **`ESP32-S3-DevKitC-1` + Screw-Terminal Shield**, available globally; Feather/QT Py remain supported for makers who solder or buy pre-soldered!)*
 
-### 2.1 Core Automated $\text{CO}_2$ Flux Chamber — 100% Solderless (**~\$148 Complete**)
+### 2.1 Core Automated $\text{CO}_2$ Flux Chamber — 100% Solderless (**~\$154 Complete**)
 
 | Slot | Role | Exact Part / SKU (Zero Soldering!) | Est. Price | Notes |
 | :---: | :--- | :--- | :---: | :--- |
@@ -86,9 +86,9 @@ $$R_{\text{pu,chamber}} = \frac{10\,000}{9} = 1111.\overline{1}\,\Omega \implies
 
 | Regional Zero-Solder Kit | Solar Panel (`12 V` / `18 Vmp`) | Screw-Terminal Controller (Built-In LVD) | Battery (Conservative DoD) | Est. Kit Cost | Verified Autonomy (Lean 4 Checked) |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| **Tier G1: Global South Zero-Solder ($\text{CO}_2$-Only)** | **`20 W` 12 V monocrystalline** (~\$18–\$24) | **`Renogy Wanderer 10 A`** (screw terminals + built-in LVD + polarity guard, ~\$22) | Local **`12 V 7 Ah` AGM SLA** (`42 Wh` @ 50% DoD, ~\$14–\$20) | **~\$54–\$66** | **>6 days** zero-sun buffer; **`10.0 > 6.70 Wh/d`** even at **`1.0 PSH` open-sky monsoon overcast / forest clearing** *(zero soldering!)* |
-| **Tier G2: Global South Zero-Solder ($\text{CO}_2$ + $\text{CH}_4$)** | **`30 W` 12 V monocrystalline** (~\$26–\$34) | **`Renogy Wanderer 10 A`** (built-in LVD, ~\$22) *(Advanced MPPT alt: `CN3722` + `< 1 mA` LVD w/ `20 W` panel)* | Local **`12 V 12 Ah` AGM SLA** (`72 Wh` @ 50% DoD, ~\$22–\$28) *or* **`12.8 V 12 Ah` LiFePO₄** (~\$42) | **~\$70–\$100** | **~5–8 days** zero-sun buffer; **`15.0 > 14.84 Wh/d`** net-positive even at **`1.0 PSH` open-sky overcast** |
-| **Tier W1: Wealthier Plug-and-Play (NA / EU — $\text{CO}_2$ + $\text{CH}_4$)** | **`30 W` 12 V monocrystalline** (~\$30–\$38) | **`Victron SmartSolar MPPT 75/10`** (phone-app 1-tap `LiFePO₄`/`AGM` preset + built-in LVD + `75 V` max, ~\$65) | **`12.8 V (4S) 12 Ah` LiFePO₄** (`122.88 Wh` @ 80% DoD, ~\$42) *(use `12 V 18 Ah` AGM SLA below `0 °C`; `-30 to -50%` cold derating at `-20 °C`)* | **~\$135–\$145** | **>6–10 days** zero-sun buffer; **`19.50 > 19.16 Wh/d`** at `1.0 PSH` and **`29.25 Wh/d` (`>1.5×`)** at `1.5 PSH` *(polar night `< 0.5 PSH` requires battery swaps or disabling `TGS2611` heater)* |
+| **Tier G1: Global South Zero-Solder ($\text{CO}_2$-Only)** | **`20 W` 12 V monocrystalline** (~\$18–\$24) | **`Renogy Wanderer 10 A`** (screw terminals + built-in LVD + polarity guard, ~\$22) | Local **`12 V 7 Ah` AGM SLA** (`42 Wh` @ 50% DoD, ~\$14–\$20) | **~\$54–\$66** | **`~6.3 d`** zero-sun buffer; **`10.0 > 6.70 Wh/d`** even at **`1.0 PSH` open-sky monsoon overcast / forest clearing** *(zero soldering!)* |
+| **Tier G2: Global South Zero-Solder ($\text{CO}_2$ + $\text{CH}_4$)** | **`30 W` 12 V monocrystalline** (~\$26–\$34) | **`Renogy Wanderer 10 A`** (built-in LVD, ~\$22) *(Advanced MPPT alt: `CN3722` + `< 1 mA` LVD w/ `20 W` panel)* | Local **`12 V 12 Ah` AGM SLA** (`72 Wh` @ 50% DoD, ~\$22–\$28) *or* **`12.8 V 12 Ah` LiFePO₄** (~\$42) | **~\$70–\$100** | **`~4.8 d` AGM (`~8.3 d` LFP)** zero-sun buffer; **`15.0 > 14.84 Wh/d`** net-positive even at **`1.0 PSH` open-sky overcast** |
+| **Tier W1: Wealthier Plug-and-Play (NA / EU — $\text{CO}_2$ + $\text{CH}_4$)** | **`30 W` 12 V monocrystalline** (~\$30–\$38) | **`Victron SmartSolar MPPT 75/10`** (phone-app 1-tap `LiFePO₄`/`AGM` preset + built-in LVD + `75 V` max, ~\$65) | **`12.8 V (4S) 12 Ah` LiFePO₄** (`122.88 Wh` @ 80% DoD, ~\$42) *(use `12 V 18 Ah` AGM SLA below `0 °C`; `-30 to -50%` cold derating at `-20 °C`)* | **~\$135–\$145** | **`~6.4 d`** worst-case zero-sun buffer; **`19.50 > 19.16 Wh/d`** at `1.0 PSH` and **`29.25 Wh/d` (`1.53×`)** at `1.5 PSH` *(polar night `< 0.5 PSH` requires battery swaps or disabling `TGS2611` heater)* |
 
 > [!CAUTION]
 > **CRITICAL ENVIRONMENTAL, $\text{H}_2$ SENSOR-INTEGRITY & FLOATING-RAFT RULES**
@@ -116,7 +116,7 @@ No custom shed or carpentry is required, because the solar panel and battery box
 - **Snow, Freezing Rain & Sub-Zero Cold (`< 0 °C`):**
   - **NEVER charge standard `LiFePO₄` below `0 °C`** (causes permanent lithium plating). Below freezing, use **`12 V 18 Ah` AGM SLA** (or a self-heating / low-temp-cutoff `LiFePO₄` pack).
   - **3-Season Lid Limit:** The `20 kg·cm` servo cannot break through freezing-rain ice welds or `> 5–10 cm` snowpack; the firmware's `4.0 s` stall cutoff and reed switch protect the motor and safely skip cycles until thawed.
-  - Cold solar `V_oc` rises `~0.3%/°C` (`~25.2 V` at `-20 °C`); always use the specified `≥ 50 V` `Pololu #4092` / `Victron 75/10` components.
+  - Cold solar `V_oc` rises at conservative `-0.35%/°C` (**`25.23 V` at `-20 °C`**, Lean 4 Theorem F7.2); always use the specified `≥ 50 V` `Pololu #4092` / `Victron 75/10` components (`> 24 V` margin).
 - **Wind & Coastal Salt Spray:** Use **316 stainless** hardware and ballast near salt water; keep electronics in the vented enclosure; **never use silicone dielectric grease** anywhere near `TGS2611-E00`.
 
 | Maintenance Interval | Est. Time | Field Checklist |
@@ -144,7 +144,7 @@ No custom shed or carpentry is required, because the solar panel and battery box
 
 Keep the `Pre-Bench Specification` label intact until **at least 2–3 physical units** complete these real-world milestones and **100% of raw validation logs — unfiltered, including rejected cycles, stall/drift events, `REJECTED_HUMIDITY_CONFOUND` rates, and failed trials (zero cherry-picking!)** — are committed under `hardware/gaia-flux-chamber-v1/validation/`:
 
-1. **Mechanical, Solar Recharge & Charge-Swing Stability Log (≥ 72 h / 144 Closures per Unit):** Zero reed-switch false opens, zero servo stall-cutoffs on unobstructed collars, `0 mA` verified idle servo draw, net-positive solar recharge on Tier S1/S2, AND verified `TGS2611-E00` rail stability (`|ΔV_c| ≤ 0.03 V` between nighttime `12.2 V` battery and midday `13.8–14.4 V` solar charging).
+1. **Mechanical, Solar Recharge & Charge-Swing Stability Log (≥ 72 h / 144 Closures per Unit):** Zero reed-switch false opens, zero servo stall-cutoffs on unobstructed collars, `0 mA` verified idle servo draw, net-positive solar recharge on Tier G1/G2/W1, AND verified `TGS2611-E00` rail stability (`|ΔV_c| ≤ 0.03 V` between nighttime `12.2 V` battery and midday `13.8–14.4 V` solar charging).
 2. **Homogeneous Side-by-Side Replicate Precision (2–3 Units):** Because natural soil spatial variance can exceed `20–30%` within `1 m`, co-locate 2–3 units over a **homogeneous bench/compost test bed** (or paired dual-collar swap) for ≥ 24 h; publish inter-chamber CV% (target `CO₂ CV ≤ 15%`) and raw 5-second CSVs.
 3. **SCD41 Acoustic & Solar-Heating Bench Check:** Publish `FANTEST` serial logs (`std_off` vs. `std_on`) and full-sun midday `t_delta_c` (`≤ 1.5 °C` with aluminized Mylar exterior).
 4. **Reference Inter-Comparison (Required for `Reference-Validated` Status):** Co-locate one unit beside a university/agency LI-COR `LI-8100A`/`LI-7810` or Picarro analyzer (or certified gas-syringe GC pull) and publish Bland–Altman slope/offset bias and empirical `TGS2611-E00` MDF. *(Completing Gates 1–3 + 5 without Gate 4 upgrades status strictly to **`Field-Tested Replicate Prototype`**, NOT `Reference-Validated Absolute Accuracy`!)*

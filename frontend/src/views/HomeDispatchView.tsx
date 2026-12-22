@@ -5,6 +5,7 @@ import {
   Code2,
   Globe,
   Info,
+  Radio,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -358,6 +359,23 @@ export const HomeDispatchView: React.FC<HomeDispatchViewProps> = ({
               </div>
               <button className="suite-link-btn" onClick={() => onNavigate('papers')}>
                 <span>Read Papers &amp; Equations</span>
+                <ArrowRight size={14} />
+              </button>
+            </article>
+
+            <article className="suite-card">
+              <div>
+                <div className="suite-icon-row">
+                  <div className="suite-icon"><Radio size={20} /></div>
+                  <span className="alpha-eyebrow-pill" style={{ padding: '3px 9px', fontSize: 10 }}>ALPHA · PRE-BENCH</span>
+                </div>
+                <h3>Open Field Flux Sensors</h3>
+                <p>
+                  Early-access parts lists, zero-soldering Wago 221 wiring guides, solar weatherproofing plans, and our open sensor network roadmap—published transparently before physical bench testing so makers and scientists can help refine v1.0.
+                </p>
+              </div>
+              <button className="suite-link-btn" onClick={() => onNavigate('sensors')}>
+                <span>Explore Alpha Sensor Plans</span>
                 <ArrowRight size={14} />
               </button>
             </article>

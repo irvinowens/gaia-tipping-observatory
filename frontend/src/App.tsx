@@ -6,6 +6,7 @@ import { HomeDispatchView } from './views/HomeDispatchView';
 import { GlobeObservatoryView } from './views/GlobeObservatoryView';
 import { ScientificPapersView } from './views/ScientificPapersView';
 import { McpPortalView } from './views/McpPortalView';
+import { SensorsAlphaView } from './views/SensorsAlphaView';
 import {
   EMBEDDED_BENCHMARKS,
   EMBEDDED_DISPATCH,
@@ -30,6 +31,7 @@ function pathToRoute(pathname: string): SiteRoute {
   if (clean === '/globe' || clean === '/earth' || clean === '/3d') return 'globe';
   if (clean === '/papers' || clean === '/research') return 'papers';
   if (clean === '/mcp' || clean === '/api-portal' || clean === '/developers') return 'mcp';
+  if (clean === '/sensors' || clean === '/hardware' || clean === '/field-sensors') return 'sensors';
   return 'dispatch';
 }
 
@@ -41,6 +43,8 @@ function routeToPath(route: SiteRoute): string {
       return '/papers';
     case 'mcp':
       return '/mcp';
+    case 'sensors':
+      return '/sensors';
     default:
       return '/';
   }
@@ -195,6 +199,8 @@ export const App: React.FC = () => {
           githubUrl={GITHUB_REPO_URL}
         />
       )}
+
+      {route === 'sensors' && <SensorsAlphaView githubUrl={GITHUB_REPO_URL} />}
 
       {route !== 'globe' && (
         <SiteFooter
