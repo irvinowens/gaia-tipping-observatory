@@ -27,3 +27,11 @@ android/build/
 android/app/build/
 android/local.properties
 android/.idea/
+
+# iOS / SwiftPM build outputs & generated Xcode project
+ios/Packages/GaiaFluxCore/.build/
+ios/.swiftpm/
+ios/DerivedData/
+ios/GaiaObservatory.xcodeproj/
+*.xcuserdata/
+

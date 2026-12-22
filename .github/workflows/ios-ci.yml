@@ -1,0 +1,96 @@
+name: GAIA iOS CI & Red Team Security Gate
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-core-tests-and-security-gate:
+    name: Linux SwiftPM Core Tests & Red Team Gates
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SQLite development headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsqlite3-dev
+
+      - name: Setup Swift 6
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+
+      - name: Run GaiaFluxCore SwiftPM unit tests
+        working-directory: ios/Packages/GaiaFluxCore
+        run: swift test --enable-test-discovery
+
+      - name: Run iOS Red Team Security & Privacy Static Gate
+        run: python3 ios/Tools/verify_ios_security_gates.py --ios-dir ios
+
+      - name: Validate Info.plist and PrivacyInfo.xcprivacy with plistlib
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          for p in [
+              Path("ios/GaiaObservatoryApp/Resources/Info.plist"),
+              Path("ios/GaiaObservatoryApp/Resources/PrivacyInfo.xcprivacy"),
+          ]:
+              with p.open("rb") as fh:
+                  data = plistlib.load(fh)
+              print(f"OK: {p} ({len(data)} top-level keys)")
+          PY
+
+  macos-xcode-simulator-build:
+    name: macOS 15 XcodeGen & iOS Simulator Build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project from ios/project.yml
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Run GaiaFluxCore SwiftPM tests on macOS
+        working-directory: ios/Packages/GaiaFluxCore
+        run: swift test
+
+      - name: Build GaiaObservatory (Debug, iOS Simulator)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project GaiaObservatory.xcodeproj \
+            -scheme GaiaObservatory \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Build GaiaObservatory (Release, iOS Simulator — verifies zero Debug leakage)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project GaiaObservatory.xcodeproj \
+            -scheme GaiaObservatory \
+            -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Run iOS Red Team Security Gate on macOS
+        run: python3 ios/Tools/verify_ios_security_gates.py --ios-dir ios

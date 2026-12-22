@@ -64,7 +64,7 @@ $fn = 96;
 // "hinge_tower_bracket", "lid_hinge_arm", "oldham_crank_disk",
 // "reed_latch_bracket", "lid_magnet_ear", "xu_vent_baffle_lower",
 // "xu_vent_baffle_cap", "fan_diffuser", "floating_wetland_collar",
-// "box2_counterweight_plate"
+// "box2_counterweight_plate", "soil_collar_printable", "wetland_skirt_printable"
 part = "assembly";
 
 // --- Collar Standard Selector ---
@@ -815,6 +815,159 @@ module floating_wetland_collar() {
 }
 
 // =============================================================================
+// PART 10: Optional 3D-Printable Soil Collar & Floating Wetland Skirt (Zero Sawing!)
+//   - Print orientation: TOP-RIM DOWN on build plate (z = 0 = dead-flat top rim seating
+//     against collar_ring internal shelf at z = 28.0 mm; 0.8 mm x 45 deg outer chamfer
+//     prevents first-layer elephant's foot from rolling/slicing radial EPDM gasket!).
+//   - Strictly cylindrical inner bore (d = collar_id, ZERO inner chamfer) -> 100.00%
+//     identical A_collar, V_dome, V_eff, firmware math, and Lean 4 F7.5 proofs!
+//   - 0..55.0 mm smooth uninterrupted OD seal/clamp zone (0..28 mm collar_ring radial
+//     EPDM + 28..52 mm floating_wetland_collar inner lip + 3 mm margin).
+//   - Material: Bright-White ASA (preferred, enclosed) or UV-PETG ONLY (NO PLA, NO SLA
+//     resin VOCs, NO Nylon, NO bare ABS, ZERO silicone).
+//   - Slicer: 100% solid concentric perimeters (ZERO sparse infill gas-capacitor voids!),
+//     0.20 mm layers, 102% flow, random Z-seam (or wet-sand top 28 mm), XY shrinkage
+//     comp (100.5% ASA / 100.2% PETG). Recommend EU_DN200_SN4 or US_8IN_SDR35 for 3D
+//     printing (US_8IN_SCH40 8.2 mm wall >1 kg spool -> buy pre-cut PVC stub instead!).
+//   - Field rule: Soft loam/compost/turf/wetland ONLY (trowel pre-slit + flat wood push
+//     block; NEVER hammer printed rim; hard clay/rocky soil still requires extruded PVC!).
+// =============================================================================
+printable_collar_h           = 160.0; // Default 160 mm soil collar (5-10 cm insertion + 6-10 cm exposed)
+printable_wetland_skirt_h    = 180.0; // 28 mm collar_ring + 24 mm float lip + 128 mm submerged (= 152 mm below ring)
+printable_collar_bevel_deg   = 35.0;  // Support-free exterior-only cutting bevel from vertical
+printable_collar_nose_t      = 1.5;   // Blunt 1.5 mm nose flat (3-4 perimeters; resists pebble chipping)
+printable_collar_top_chamfer = 0.8;   // 0.8 mm x 45 deg outer top-rim anti-elephant's-foot chamfer
+printable_collar_seal_zone_h = 55.0;  // Uninterrupted smooth OD band from z = 0 top rim
+
+module printable_collar_depth_tick(z_tick, arc_deg = 15.0) {
+    // 4x raised 0.6 mm exterior ribs at 45 deg diagonals (0 mm XY bbox growth, 45 deg support-free,
+    // zero wall thinning or Z-layer notch stress riser!).
+    r_od = collar_od / 2.0;
+    for (ang = [45, 135, 225, 315]) {
+        rotate([0, 0, ang - arc_deg / 2.0])
+            rotate_extrude(angle = arc_deg, convexity = 4)
+                polygon(points = [
+                    [r_od - 0.4, z_tick - 1.0],
+                    [r_od,       z_tick - 1.0],
+                    [r_od + 0.6, z_tick - 0.4],
+                    [r_od + 0.6, z_tick + 0.4],
+                    [r_od,       z_tick + 1.0],
+                    [r_od - 0.4, z_tick + 1.0]
+                ]);
+    }
+}
+
+module printable_collar_inner_ruler_ticks(h) {
+    // Shallow 0.4 mm debossed internal 1 cm ruler ticks (3..10 cm from z = 0 top rim) at 0 & 180 deg
+    // so operators can read exact collar_height_cm even when the 90 mm EVA float covers the exterior!
+    // (<0.001% volume impact; strictly 0.4 mm deep so 4.5+ mm solid wall remains everywhere.)
+    r_id = collar_id / 2.0;
+    for (cm = [3 : 10]) {
+        z_m = cm * 10.0;
+        if (z_m < h - 18.0) {
+            arc_d = (cm == 5 || cm == 10) ? 16.0 : 9.0;
+            for (ang = [0, 180]) {
+                rotate([0, 0, ang - arc_d / 2.0])
+                    rotate_extrude(angle = arc_d, convexity = 4)
+                        polygon(points = [
+                            [r_id - 0.2, z_m - 0.6],
+                            [r_id + 0.4, z_m],
+                            [r_id - 0.2, z_m + 0.6]
+                        ]);
+            }
+        }
+    }
+}
+
+module printable_collar_ballast_lugs(z_lug) {
+    // 4x external M6 316SS ballast lugs at [45, 135, 225, 315] deg (0.0 mm XY bbox growth!).
+    // 45 deg underside gusset prints 100% support-free when oriented top-rim down.
+    // 2.75 mm balanced radial wall around 6.5 mm M6 bore (inner & outer) + 4.75 mm side walls.
+    r_od    = collar_od / 2.0;
+    lug_ext = 12.0;
+    lug_w   = 16.0;
+    lug_h   = 14.0;
+    for (ang = [45, 135, 225, 315]) {
+        rotate([0, 0, ang])
+            difference() {
+                hull() {
+                    translate([r_od - 1.0, -lug_w / 2.0, z_lug])
+                        cube([lug_ext + 1.0, lug_w, lug_h]);
+                    translate([r_od - 1.0, -lug_w / 2.0, z_lug - lug_ext])
+                        cube([1.0, lug_w, lug_ext]);
+                }
+                // Vertical 6.5 mm bore for M6 316SS ballast rod / bolt / UV shackle
+                translate([r_od + 6.0, 0, z_lug - lug_ext - 1.0])
+                    cylinder(d = 6.5, h = lug_h + lug_ext + 2.0, $fn = 32);
+            }
+    }
+}
+
+module printable_collar_body(h = 160.0, add_depth_ticks = true, add_ballast_lugs = false) {
+    r_od    = collar_od / 2.0;
+    r_id    = collar_id / 2.0;
+    r_tip   = min(r_od, r_id + printable_collar_nose_t);
+    h_bevel = (r_od > r_tip) ? (r_od - r_tip) / tan(printable_collar_bevel_deg) : 0.0;
+    ch      = printable_collar_top_chamfer;
+
+    assert(h > printable_collar_seal_zone_h + h_bevel + 10.0,
+           "printable_collar_h too short to preserve 0..55 mm smooth seal zone + cutting bevel!");
+
+    difference() {
+        union() {
+            // Strictly manifold solid wall: dead-flat z=0 top rim with 0.8 mm outer anti-elephant's-foot
+            // chamfer, strictly cylindrical inner bore (r = r_id), exterior-only 35 deg cutting bevel.
+            rotate_extrude(angle = 360, convexity = 4)
+                polygon(points = [
+                    [r_id,      0.0],
+                    [r_od - ch, 0.0],
+                    [r_od,      ch],
+                    [r_od,      h - h_bevel],
+                    [r_tip,     h],
+                    [r_id,      h]
+                ]);
+
+            // Optional exterior soil insertion depth ticks (5 cm & 8 cm from cutting tip)
+            if (add_depth_ticks) {
+                z_5cm = h - 50.0;
+                z_8cm = h - 80.0;
+                if (z_5cm > printable_collar_seal_zone_h + 3.0 && z_5cm < h - h_bevel - 3.0)
+                    printable_collar_depth_tick(z_5cm, arc_deg = 15.0);
+                if (z_8cm > printable_collar_seal_zone_h + 3.0 && z_8cm < h - h_bevel - 3.0)
+                    printable_collar_depth_tick(z_8cm, arc_deg = 25.0);
+            }
+
+            // Optional 4x submerged M6 ballast lugs for floating wetland skirt
+            if (add_ballast_lugs) {
+                z_lug = h - h_bevel - 18.0;
+                assert(z_lug - 12.0 > printable_collar_seal_zone_h + 2.0,
+                       "Ballast lug gusset encroaches on 0..55 mm smooth seal/clamp zone!");
+                printable_collar_ballast_lugs(z_lug);
+            }
+        }
+
+        // Internal 1 cm height/waterline gauge ticks (3..10 cm from top rim)
+        printable_collar_inner_ruler_ticks(h);
+    }
+}
+
+module soil_collar_printable() {
+    printable_collar_body(
+        h = printable_collar_h,
+        add_depth_ticks = true,
+        add_ballast_lugs = false
+    );
+}
+
+module wetland_skirt_printable() {
+    printable_collar_body(
+        h = printable_wetland_skirt_h,
+        add_depth_ticks = false,
+        add_ballast_lugs = true
+    );
+}
+
+// =============================================================================
 // Assembly Dispatcher
 // =============================================================================
 if (part == "collar_ring") {
@@ -841,6 +994,10 @@ if (part == "collar_ring") {
     floating_wetland_collar_quadrant();
 } else if (part == "box2_counterweight_plate") {
     box2_counterweight_plate();
+} else if (part == "soil_collar_printable") {
+    soil_collar_printable();
+} else if (part == "wetland_skirt_printable") {
+    wetland_skirt_printable();
 } else if (part == "assembly_wetland") {
     color("White") collar_ring();
     color("LightGray") hinge_tower_bracket();

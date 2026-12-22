@@ -934,22 +934,24 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                 <span className="choice-pill amber">
                   <Smartphone size={12} /> PENDING PHYSICAL TESTING
                 </span>
-                <span className="mono eco-license">ANDROID FIRST · AOSP / ZERO PLAY SERVICES</span>
+                <span className="mono eco-license">ANDROID (AOSP) + iOS 16+ (SWIFTUI)</span>
               </div>
-              <h3 className="eco-title">Mobile Companion Apps — Starting with Android</h3>
+              <h3 className="eco-title">Mobile Companion Apps — Android &amp; iOS (Alpha)</h3>
               <p>
-                Our companion mobile app is <strong>pending real physical hardware testing</strong>. Its Bluetooth
-                Low Energy (BLE) sync stack, packet CRC-32 checks, and walk-by user flow have been verified
-                end-to-end against a virtualized ESP32-S3 chamber in headless AOSP simulation—not yet over real
-                2.4 GHz field radios, foliage attenuation, or OEM Android Bluetooth stacks.
+                Both companion mobile apps (<code>android/</code> and <code>ios/</code>) are{' '}
+                <strong>pending real physical hardware testing</strong>. Their Bluetooth Low Energy (BLE) wire
+                codecs, CRC-32 checks, offline SQLite resume queues, and read-only L2CAP/ATT/GATT sync stacks have
+                been verified end-to-end against a virtualized ESP32-S3 chamber—not yet over real 2.4 GHz field
+                radios, foliage attenuation, or physical phones.
               </p>
               <p>
-                We are starting with <strong>Android first</strong> because Android is what the majority of people
-                worldwide—especially citizen scientists and field teams across the Global South and Asia—carry. The
-                app is built <strong>AOSP-ready with zero Google Play Services required</strong>, using ultra-low-power,
-                strictly <strong>read-only walk-by BLE sync</strong>: no Wi-Fi setup, no cellular subscription, and
-                no Bluetooth pairing popups. Walk past a remote marsh or forest chamber, collect the latest flux
-                closures automatically, and upload when back in coverage.
+                We prioritized <strong>Android first</strong> (<strong>AOSP-ready with zero Google Play Services</strong>)
+                because Android is what most field teams worldwide carry, and added a matching native{' '}
+                <strong>iOS 16+ SwiftUI + CoreBluetooth</strong> app with zero Location/GPS permissions and native
+                AirDrop/Files COSORE CSV sharing. Both use ultra-low-power, strictly{' '}
+                <strong>read-only walk-by BLE sync</strong>: no Wi-Fi setup, no cellular subscription, and no
+                Bluetooth pairing popups. Walk past a remote marsh or forest chamber, save readings offline
+                automatically, and upload when back in coverage.
               </p>
 
               <div className="ble-spec-strip">
