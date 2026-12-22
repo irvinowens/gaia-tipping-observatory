@@ -787,10 +787,52 @@ app.post(
   })
 );
 
-// Serve built 4-View Public Website & 3D Earth PWA
+// Serve built 5-View Public Website & 3D Earth PWA
 if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir, { dotfiles: 'deny' }));
-  app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+  // Immutable hashed Vite assets: never fall back to index.html on a missing hash
+  app.use(
+    '/assets',
+    express.static(path.join(publicDir, 'assets'), {
+      dotfiles: 'deny',
+      maxAge: '365d',
+      immutable: true,
+      fallthrough: false,
+    })
+  );
+
+  // Never let browsers or intermediaries serve stale index.html or sw.js after a deploy
+  app.get(['/', '/index.html', '/sw.js'], (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    if (req.path === '/sw.js') {
+      return res.sendFile(path.join(publicDir, 'sw.js'));
+    }
+    return res.sendFile(path.join(publicDir, 'index.html'));
+  });
+
+  app.use(
+    express.static(publicDir, {
+      dotfiles: 'deny',
+      index: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        }
+      },
+    })
+  );
+
+  // SPA fallback for HTML routes only — return real 404 for missing static files (.js/.css/.jpg/etc.)
+  app.get('*', (req, res) => {
+    if (path.extname(req.path)) {
+      return res.status(404).type('text/plain').send('Not Found');
+    }
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    return res.sendFile(path.join(publicDir, 'index.html'));
+  });
 }
 
 // Global 4-argument Express error handler (prevents stack trace leakage & Express 4 unhandled rejections)
