@@ -80,7 +80,7 @@ Public sensor networks (including openSenseMap and any future GAIA ingest endpoi
   2. Physical envelope & slew-rate filter (`350–1,200 ppm` baseline range; `>1,200 ppm` flagged plume/indoor; `>5,000 ppm` or `NaN` dropped).
   3. **Multi-signal indoor-placement classifier** (blocks nodes exhibiting indoor occupancy signatures: `CO₂ > 650 ppm` sustained `>30 min`, sharp human-entry slope `> +40 ppm / 10 min`, or 24-hour HVAC thermal flatline `< 3.5 °C` inside `17–26 °C`).
   4. **Anti-Sybil spatial corroboration:** Huber / trimmed-median aggregation across **`N ≥ 3` independent operators/ASNs** separated by `≥ 2 km` with `≥ 72 h` persistence before surfacing any regional enhancement badge (`"Community Sensor — Non-Authoritative"`).
-- **Tier 2 (`authoritative_hsmc_inputs`):** Exclusively NOAA GML, NASA GISTEMP v4, NASA POWER MERRA-2, and WMO/ICOS/satellite datasets. **Citizen ground nodes NEVER directly alter GAIA-HSMC tipping probabilities, Bayes Factors (`log BF10`), Biosphere Habitability Index, or `CRITICAL`/`WARNING`/`ADVISORY` alerts.**
+- **Tier 2 (`authoritative_hsmc_inputs`):** Exclusively NOAA GML, NASA GISTEMP v4, and NASA POWER MERRA-2 (the only feeds currently integrated per `backend/data/DATA_LICENSES.md` §1); WMO/ICOS/satellite datasets only after passing the 5-gate review. **Citizen ground nodes NEVER directly alter GAIA-HSMC tipping probabilities, Bayes Factors (`log BF10`), Biosphere Habitability Index, or `CRITICAL`/`WARNING`/`ADVISORY` alerts.**
 
 ### 4.2 Home Privacy Protection (Latitude-Normalized Privacy Grid)
 

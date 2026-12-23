@@ -6,6 +6,7 @@ import {
   Download,
   ExternalLink,
   Github,
+  Info,
   Layers,
   Printer,
   RotateCcw,
@@ -241,7 +242,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
           </div>
 
           <h1 className="sensors-h1">
-            Open Field Sensors: Measuring Earth&rsquo;s Breath Where Satellites Can&rsquo;t See
+            Open Field Sensors: Ground-Level Flux Chambers That Complement Satellites (Alpha Design)
           </h1>
           <p className="sensors-lead">
             Adversarially audited parts lists, wiring schematics, CAD, and weatherproofing guides for the{' '}
@@ -279,7 +280,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
               </li>
               <li>
                 <strong>Epistemic scope:</strong> Lean 4 machine-checks the exact real-valued equations (
-                <code>90</code> theorems across <code>5</code> modules, including <code>16</code> flux-chamber
+                <code>91</code> theorems across <code>5</code> modules, including <code>17</code> flux-chamber
                 theorems in <code>FluxChamber_Physics.lean</code>, zero <code>sorry</code>s, standard axioms
                 only)—<em>not</em> unbuilt physical drift, firmware runtime execution, or field weather durability.
               </li>
@@ -294,7 +295,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                 </div>
                 <div className="stage-title">Alpha · Pre-Bench Spec</div>
                 <div className="stage-desc">
-                  Adversarially audited Rev 2 CAD/BOM/firmware, Lean 4 (90/90) &amp; virtualized AOSP BLE. <strong>0 physical units built.</strong>
+                  Adversarially audited Rev 2 CAD/BOM/firmware, Lean 4 (91/91) &amp; virtualized AOSP BLE. <strong>0 physical units built.</strong>
                 </div>
               </div>
               <div className="stage-step">
@@ -351,7 +352,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                   wall or solar kit) flips the physics. Every half-hour, a reflective dome seals a known 4.8–5.5 L
                   pocket of air over soil, peat, or marsh water for 8–15 minutes with a pressure-equalizing Xu
                   baffle. Tracking the <em>rate of change</em> (<code>dC/dt</code>) cancels steady sensor drift
-                  mathematically, delivering real <em>net ecosystem flux</em> at ~1/50th to 1/100th the cost of a
+                  mathematically, delivering real surface flux under a dark dome (mainly soil and sediment respiration) at ~1/50th to 1/100th the cost of a
                   $15,000–$30,000 commercial laser analyzer.
                 </p>
               </article>
@@ -368,6 +369,166 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                   (pre-bench floor ~15–30+ mg C m⁻² d⁻¹), not trace upland soil CH₄ uptake.
                 </p>
               </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* EXPLAINER: GROUND CHAMBERS VS SATELLITES & WHEN THE MODEL USES CHAMBER DATA */}
+      <section className="sensors-section" id="satellites-and-chambers">
+        <div className="ed-container">
+          <div className="sensors-editorial-wrap">
+            <div className="section-kicker">BOTTOM-UP MEETS TOP-DOWN</div>
+            <h2 className="sensors-h2">How Ground Chambers Complement Satellites (and What They Don&rsquo;t Measure)</h2>
+            <p className="sensors-sub">
+              Satellites and flux chambers answer different questions. Neither replaces the other, and a handful of
+              Alpha chambers cannot validate a satellite on their own.
+            </p>
+
+            <div className="integrity-box">
+              <div className="integrity-title">
+                <Info size={15} /> What this chamber measures, and what it doesn&rsquo;t
+              </div>
+              <ul>
+                <li>
+                  <strong>CO₂ (core, <code>SCD-41</code>):</strong> <em>dark</em> surface–atmosphere CO₂ flux
+                  under a ~0.02–0.04 m² dome (depending on collar). Because the Rev 2 dome is opaque and reflective, plants inside cannot
+                  photosynthesize, so readings measure soil/ecosystem respiration (R<sub>s</sub> / R<sub>eco</sub>: soil, root, sediment,
+                  and enclosed-plant respiration) and, over water, CO₂ outgassing from supersaturated water, not
+                  daytime net ecosystem exchange (NEE). Net uptake can still appear over CO₂-undersaturated water
+                  or alkaline soils, and negative CO₂ fluxes are kept signed rather than clipped.
+                </li>
+                <li>
+                  <strong>CH₄ (optional, <code>TGS2611-E00</code>):</strong> strong wetland, marsh, and compost
+                  emission hotspots only (pre-bench floor ~15–30+ mg C m⁻² d⁻¹). It cannot resolve the tiny methane{' '}
+                  <em>uptake</em> of ordinary upland soils. This is a sensor-sensitivity limit: upland uptake of roughly −1 to
+                  −2 mg C m⁻² d⁻¹ is far below the TGS2611 floor, so negative CH₄ values should be treated as noise,
+                  not uptake.
+                </li>
+                <li>
+                  <strong>N₂O (nitrous oxide): not measured.</strong> We are not aware of any low-cost sensor adequate
+                  for soil N₂O fluxes, which typically need laser spectrometers or gas chromatography. The design does not
+                  include or claim an N₂O channel.
+                </li>
+              </ul>
+            </div>
+
+            <div className="sat-compare-wrap">
+              <table className="sat-compare-table">
+                <caption className="sr-only">Comparison of satellite and ground flux chamber measurements</caption>
+                <thead>
+                  <tr>
+                    <th scope="col"></th>
+                    <th scope="col">Satellites (top-down)</th>
+                    <th scope="col">GAIA flux chamber (bottom-up)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">What is sensed</th>
+                    <td>
+                      Column-averaged dry-air mole fraction (XCO₂, XCH₄) through the whole atmosphere, e.g., OCO-2/3
+                      (XCO₂), Sentinel-5P TROPOMI (XCH₄), GOSAT-2 (both), plus targeted sub-km CH₄ imagers (EMIT,
+                      Carbon Mapper / Tanager-1)
+                    </td>
+                    <td>Rate of change of dry-air mole fraction inside a closed, pressure-vented dome, giving local surface flux directly</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Footprint</th>
+                    <td>~25–60 m pixels for point-source imagers (e.g., GHGSat, Carbon Mapper / Tanager-1, EMIT) up to ~1.3–10.5 km for OCO-2/3, TROPOMI, GOSAT; regional to global coverage</td>
+                    <td>~0.02–0.04 m² (depending on collar), a single spot</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">How flux is obtained</th>
+                    <td>Inferred via atmospheric transport &ldquo;inversion&rdquo; (or plume mass-balance) models using wind fields and flux priors</td>
+                    <td>Measured directly from <code>dC_dry/dt</code> (with WPL dry-air correction)</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Timing</th>
+                    <td>Daytime, clear-sky overpasses only: near-daily swath for TROPOMI; 3–16+ day repeat or irregular targeting for GOSAT, OCO-2, OCO-3 (ISS, ≤ ±52°), and plume imagers</td>
+                    <td>Every ~30 min by design, day and night and under cloud (parked in storms/freezing; pre-bench)</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Blind spots</th>
+                    <td>Diffuse or small sources below detection limits, persistent cloud/aerosols, nighttime &amp; polar winter, sub-pixel patchiness</td>
+                    <td>Cannot scale up alone; site-selection bias; low-cost sensor limits; chamber artefacts (pressure/temperature disturbance, collar insertion)</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Best at</th>
+                    <td>Where, and how much, in aggregate</td>
+                    <td>Why: moisture pulses (Birch effect), ebullition, salinity and temperature responses</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="sensors-essay-grid">
+              <article className="essay-card">
+                <div className="essay-num">A</div>
+                <h3>Why they are complementary</h3>
+                <p>
+                  Satellite inversions start from &ldquo;prior&rdquo; estimates of soil and wetland fluxes, usually
+                  produced by process models and upscaling products that are built and checked against ground
+                  observations, including chamber syntheses such as COSORE and BAWLD-CH4 (boreal–Arctic) and
+                  eddy-covariance networks such as FLUXNET-CH4. Those ground datasets are sparse in many tropical,
+                  coastal, and permafrost regions, so well-calibrated chambers could help fill gaps and explain the
+                  processes behind what satellites and towers see.
+                </p>
+              </article>
+              <article className="essay-card">
+                <div className="essay-num">B</div>
+                <h3>Honest limits</h3>
+                <p>
+                  A few chambers do not validate a satellite pixel. Usefulness at that scale requires many sites,
+                  replication, and reference co-location (LI-COR / Picarro / GC) with published bias. Until then,
+                  chamber data are exploratory and for learning.
+                </p>
+              </article>
+              <article className="essay-card">
+                <div className="essay-num">C</div>
+                <h3>When does the GAIA model use chamber data?</h3>
+                <p>
+                  <strong>Today: never.</strong> <code>GAIA-HSMC</code> tipping probabilities and alerts use only
+                  authoritative primary feeds (NOAA GML, NASA GISTEMP, MERRA-2). Community chambers have no direct data path
+                  into <code>GAIA-HSMC</code> at any tier; see the pathway below.
+                </p>
+              </article>
+            </div>
+
+            <div className="integrity-box" style={{ marginTop: 18 }}>
+              <div className="integrity-title">
+                <ShieldCheck size={15} /> The data pathway, step by step
+              </div>
+              <ol className="model-path-list">
+                <li>
+                  <strong>Alpha (now):</strong> no physical units built and no upload endpoint active. Nothing reaches
+                  any GAIA model.
+                </li>
+                <li>
+                  <strong>Flux-chamber Tier 0 (Sandbox) &amp; Tier 1 (Community Raw-Verified):</strong> visible to builders and,
+                  for Tier 1, as an exploratory community layer. <em>Zero</em> input to <code>GAIA-HSMC</code>.
+                </li>
+                <li>
+                  <strong>Flux-chamber Tier 2 (Reference-Calibrated):</strong> eligible for submission to open, peer-reviewed
+                  syntheses (COSORE, BAWLD-CH4) and regional ecosystem-model validation, still <em>not</em> a direct{' '}
+                  <code>GAIA-HSMC</code> input.
+                </li>
+                <li>
+                  <strong>Indirect route only:</strong> if published syntheses improve the priors used by
+                  authoritative atmospheric-inversion flux products (including satellite-constrained inversions), and those products ever pass GAIA&rsquo;s 5-gate data
+                  review (<code>backend/data/DATA_LICENSES.md</code>), chamber science could influence the model at
+                  arm&rsquo;s length, through independent peer review rather than raw community uploads.
+                </li>
+                <li>
+                  <strong>Any direct use would be a separate, public decision:</strong> it would require, at minimum, the
+                  5-gate review in <code>DATA_LICENSES.md</code> (including a human-approved Draft PR and paper update)
+                  plus Lean 4 verification of any new equations. No such change is planned.
+                </li>
+              </ol>
+              <p style={{ marginTop: 10, fontSize: 12.6 }}>
+                Note: the open-air GAIA Node v1 uses a separate tier numbering in which &ldquo;Tier 2&rdquo; denotes
+                authoritative feeds (NOAA/NASA); flux chambers never enter that tier.
+              </p>
             </div>
           </div>
         </div>

@@ -516,6 +516,22 @@ theorem rev2_solar_autonomy_seal_and_floating_stability :
     (28 / 10) * r4_old < r4_new := by
   norm_num
 
+/-! ## Section 8: Chamber Footprint Area (Public Satellite-Comparison Explainer) -/
+
+/-- Theorem F8.1: For any circular aperture inner diameter `d ∈ [0.19, 0.22] m` (`EU_DN200_SN4`
+ID 190.2 mm, `US_8IN_SDR35` 201.2 mm, `US_8IN_SCH40` 202.7 mm, through the 220 mm floating EVA
+ring ID; the printable 160/180 mm parts are collar *heights* that follow these profiles), the
+enclosed footprint `A = π d² / 4` lies strictly within `(0.02, 0.04) m²`, matching the public
+"~0.02–0.04 m² depending on collar" statement. -/
+theorem chamber_footprint_area_bounds {d : ℝ}
+    (hd_lo : 19 / 100 ≤ d) (hd_hi : d ≤ 22 / 100) :
+    (2 / 100 : ℝ) < Real.pi * d ^ 2 / 4 ∧ Real.pi * d ^ 2 / 4 < 4 / 100 := by
+  have hpi_lo : (31415 / 10000 : ℝ) < Real.pi := by linarith [Real.pi_gt_d4]
+  have hpi_hi : Real.pi < (31416 / 10000 : ℝ) := by linarith [Real.pi_lt_d4]
+  have hd2_lo : (19 / 100 : ℝ) ^ 2 ≤ d ^ 2 := by nlinarith
+  have hd2_hi : d ^ 2 ≤ (22 / 100 : ℝ) ^ 2 := by nlinarith
+  constructor <;> nlinarith
+
 end
 
 end GaiaFormal.FluxChamber
