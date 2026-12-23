@@ -181,17 +181,24 @@ private enum MockChamberFixture {
         // 4 Level-0 raw chunks (31 + 31 + 31 + 15 = 108 samples)
         for c in 0..<4 {
             let cnt = (c < 3) ? 31 : 15
-            let samples = (0..<cnt).map { i in
-                Level0RawSample(
-                    dtSeconds: Double((c * 31 + i) * 5),
-                    co2WetPpm: 420.0 + Double(c * 31 + i) * 1.1,
-                    tempC: 19.5,
-                    rhPct: 83.5,
-                    pressPa: 101_325.0,
-                    tgsV0V: 0.62,
-                    tgsV1V: 2.50,
-                    lidClosed: true,
-                    ch4Valid: true
+            var samples: [Level0RawSample] = []
+            samples.reserveCapacity(cnt)
+            for i in 0..<cnt {
+                let sampleIndex = c * 31 + i
+                let dtSeconds = Double(sampleIndex * 5)
+                let co2WetPpm = 420.0 + Double(sampleIndex) * 1.1
+                samples.append(
+                    Level0RawSample(
+                        dtSeconds: dtSeconds,
+                        co2WetPpm: co2WetPpm,
+                        tempC: 19.5,
+                        rhPct: 83.5,
+                        pressPa: 101_325.0,
+                        tgsV0V: 0.62,
+                        tgsV1V: 2.50,
+                        lidClosed: true,
+                        ch4Valid: true
+                    )
                 )
             }
             session.characteristics[GaiaBleSpec.charRawL0ChunkUUIDs[c]] =
