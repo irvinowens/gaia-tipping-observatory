@@ -210,7 +210,8 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
       pills.push('ZERO silicone anywhere (poisons TGS2611-E00); ~22 perfboard solder joints');
     }
     if (floatingKit) {
-      pills.push('Keep Box 1 & solar panel on dry shore; mount Box 2 at 180° counterweight');
+      pills.push('Keep Box 1 & solar panel on dry shore above flood line; mount Box 2 at 180° counterweight');
+      pills.push('NEVER moor by the 16 AWG power cord — use sliding guide poles or a Y-bridle rope on M6 float lugs with 20–30% cable slack');
     }
     return pills;
   }, [selectedPower, mode, mcu, floatingKit]);

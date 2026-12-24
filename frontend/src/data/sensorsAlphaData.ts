@@ -299,8 +299,8 @@ export const BOM_ITEMS: BomItem[] = [
       { label: '316SS Ballast Hardware ↗', url: 'https://www.mcmaster.com/products/316-stainless-steel-flat-bars/' },
       { label: 'Closed-Cell EVA Foam ↗', url: 'https://www.mcmaster.com/products/eva-foam/' },
     ],
-    note: 'Enlarged OD 520 mm collar delivers >2.8× righting stiffness vs OD 400 mm (Lean 4 F7.5); mount Box 2 at 180° opposite hinge as counterweight. Battery stays on dry shore!',
-    warningBadge: 'DRY-SHORE BATTERY ONLY',
+    note: 'Enlarged OD 520 mm collar delivers >2.8× righting stiffness vs OD 400 mm (Lean 4 F7.5); mount Box 2 at 180° opposite hinge as counterweight. Battery stays on dry shore! NEVER moor by the 16 AWG power cord — moor via the M6 float-clamp lugs (sliding guide poles or 3:1–5:1 Y-bridle rope) and route the power cable with 20–30% slack.',
+    warningBadge: 'DRY-SHORE BATTERY · DEDICATED MOORING',
     category: 'floating',
   },
 
@@ -620,7 +620,7 @@ export const REQUIRED_TOOLS: string[] = [
   'Drill + 4–22 mm step drill bit (bottom-entry PG7/PG9 glands, M12 breather & 2 mm weep hole) + heat gun for adhesive heat-shrink',
   'USB-C data cable + access to a ≥240×240 mm FDM 3D printer (or local print service); PVC cutter/hacksaw + file optional if buying a pre-cut 6" stub or printing soil_collar_printable',
   'Shop prep materials: 90–99% isopropyl alcohol + lint-free swabs (clean PCBs before MG 419D), silicone-free painter’s/Kapton masking tape (mask jacks/SD slot during coating), and 220–400 grit sandpaper (smooth printed collar top 28 mm Z-seam)',
-  'Field install materials: ruler/tape measure (for collar_height_cm to collar top rim), narrow garden trowel + flat wooden push-block (non-destructive 3D-printed collar insertion), and 2–4 pavers/bricks + ground stake for Box 1 & solar panel',
+  'Field install materials: ruler/tape measure (for collar_height_cm to collar top rim), narrow garden trowel + flat wooden push-block (non-destructive 3D-printed collar insertion), 2–4 pavers/bricks + ground stake for Box 1 & solar panel, and (floating wetland mode) 1–2 vertical PVC/fiberglass/316SS guide poles OR 3–5 mm UV-polyester/Dyneema Y-bridle rope + shore T-post/deadweight anchor + UV zip ties/Velcro straps',
 ];
 
 export interface SafetyRule {
@@ -727,6 +727,7 @@ export const ASSEMBLY_PHASES: AssemblyPhase[] = [
       'Drill PG9/PG11 nylon cable glands ONLY through the bottom face of both Box 1 and Box 2 and form a 5 cm downward drip loop on every wire so rainwater drips off instead of wicking inside.',
       'Install a top-sidewall M12 IP68 hydrophobic ePTFE breather plug, a 2 mm stainless-mesh bottom drain weep hole, and a 50 g silica-gel pack in Box 1 (20 g in Box 2); sleeve ground cables in 1/4" split loom where rodents exist.',
       'Commission in strict order: 1) Connect Battery FIRST (insert 10 A fuse, select AGM or LiFePO₄ preset) → 2) Connect Solar Panel (PV) → 3) Insert 3 A Load fuse LAST feeding the 2-wire 16 AWG umbilical to Box 2.',
+      'Floating Wetland Mooring (NEVER Load the Power Cord!): Moor via two opposite M6 float-clamp lugs (at or below the waterline, never on the lid or Box 2) using either 1–2 vertical PVC/fiberglass/316SS guide poles (chamber slides up/down with floods while blocking wind drift) OR a 3–5 mm UV-polyester/Dyneema Y-bridle anchored ashore/to bottom deadweight with 3:1–5:1 scope. Keep Box 1 above the flood line and clip the 16 AWG cable loosely along the tether with 20–30% slack S-loops so the rope—never the wire—takes all wind/flood tension.',
     ],
   },
 ];
@@ -745,10 +746,10 @@ export const WEATHER_LIMITS = [
     text: 'Never charge standard LiFePO₄ < 0 °C—use Tier C1 20 Ah AGM SLA. Servo stall-cutoff protects the motor if freezing rain welds the lid; cold Voc (25.23 V @ -20 °C) is safely within Victron 75/10 & Pololu #2809/#2850/#4092 ratings.',
   },
   {
-    title: 'Wind & Coastal Salt Spray',
-    status: '316SS + MG 419D Coat',
+    title: 'Wind, Flooding & Coastal Salt Spray',
+    status: 'Sheltered Wetlands · 316SS + 419D',
     tone: 'cerulean' as const,
-    text: '5.4 N lid weight + optional calibrated ≤2.0 N magnetic rim catch (≤1.21 N·m opening torque < 2.01 N·m servo stall, Lean 4 F7.5) resists light gusts; use 316SS hardware & ballast near salt water, brush-coat Box 2 PCBs with silicone-free MG Chemicals 419D acrylic, and never use silicone grease.',
+    text: '5.4 N lid weight + optional calibrated ≤2.0 N magnetic rim catch resists light gusts; use 316SS hardware & MG 419D acrylic coat near salt water (zero silicone). In floating mode, moor via sliding guide poles or a 3:1–5:1 Y-bridle rope on the M6 clamp lugs (never load the 16 AWG power cord), and pull ashore ahead of severe onshore gales or debris-laden flash floods.',
   },
   {
     title: 'Closed Rainforest Understory',
