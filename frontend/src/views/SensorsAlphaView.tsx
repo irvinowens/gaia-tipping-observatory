@@ -147,8 +147,8 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
   };
 
   const mcuLabel = mcu === 'feather_s3' ? 'Feather ESP32-S3' : 'ESP32-S3-DevKitC-1';
-  const buildLabel = `${mode === 'co2_core' ? 'Soil CO₂ Core' : 'Wetland CO₂ + CH₄'} · ${mcuLabel}${
-    floatingKit ? ' + OD 520 mm Floating Collar' : ''
+  const buildLabel = `${mode === 'co2_core' ? 'CO₂ Only — Soil Core' : 'CO₂ + CH₄ — Hotspot Module'} · ${mcuLabel}${
+    floatingKit ? ' + OD 520 mm Floating Collar' : ' (Ground Soil Collar)'
   } · ${selectedPower.title}`;
 
   const copyMarkdownList = async () => {
@@ -549,7 +549,9 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
           <div className="config-layout">
             <div className="config-controls">
               <div className="config-group">
-                <div className="config-group-label">1. Measurement Mode</div>
+                <div className="config-group-label">
+                  1. Measurement Mode <span className="mono" style={{ fontWeight: 400, opacity: 0.78 }}>· Ground soil collar included by default</span>
+                </div>
                 <div className="mode-grid">
                   <button
                     type="button"
@@ -558,12 +560,14 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                     aria-pressed={mode === 'co2_core'}
                   >
                     <div className="choice-top">
-                      <span className="choice-title">Soil CO₂ Core</span>
-                      <span className="choice-pill emerald">~15–43 Large Pins</span>
+                      <span className="choice-title">CO₂ Only — Soil Core</span>
+                      <span className="choice-pill emerald">NO CH₄ · ~15–43 PINS</span>
                     </div>
                     <div className="choice-price">~$282–$298 complete hardware core</div>
                     <p className="choice-desc">
-                      SCD-41, SHT45 PTFE, BMP580, DS3231, MicroSD, Pololu #2809/#2850/#4092, Box 2 IP65 pod, cables &amp; MG 419D coat.
+                      Measures <strong>CO₂ flux only</strong> (no methane sensor). Built for dry upland soils, forests,
+                      gardens, and croplands—includes the SCD-41, SHT45 PTFE, BMP580, DS3231, MicroSD, Pololu
+                      #2809/#2850/#4092 power/switch boards, IP65 pod, ground collar, and silicone-free MG 419D coat.
                     </p>
                   </button>
 
@@ -574,12 +578,15 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                     aria-pressed={mode === 'co2_ch4_wetland'}
                   >
                     <div className="choice-top">
-                      <span className="choice-title">Wetland CO₂ + CH₄</span>
+                      <span className="choice-title">CO₂ + CH₄ — Hotspot Module</span>
                       <span className="choice-pill amber">REQUIRES SOLDERING</span>
                     </div>
                     <div className="choice-price">+$48.50 (ADS1115 + TGS2611-E00)</div>
                     <p className="choice-desc">
-                      Adds ~22 perfboard through-hole joints (v1.1 Carrier PCB planned, not yet published). Targets wetland/compost CH₄ hotspots.
+                      Adds methane sensing to the full CO₂ core—works with the <strong>standard ground collar</strong>{' '}
+                      on wet peat, marsh banks, rice paddies, permafrost margins, and compost (no float kit needed
+                      unless on open water). Adds ~22 perfboard through-hole solder joints (v1.1 Carrier PCB planned)
+                      and +12.0 Wh/d for the 24/7 heater.
                     </p>
                   </button>
                 </div>
@@ -592,13 +599,60 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                   />
                   <div>
                     <div className="addon-title">
-                      Add Upgraded OD 520 mm Floating Wetland Collar Kit <span className="mono">(+$35–$45)</span>
+                      Optional: Add Floating Open-Water Collar Kit (OD 520 mm) <span className="mono">(+$35–$45)</span>
                     </div>
                     <div className="addon-desc">
-                      OD 520×90 mm EVA float (&gt;2.8× righting stiffness) + rigid ASA/HDPE clamp rings + 150 mm skirt + 600–800 g 316SS ballast + shore tether.
+                      Leave unchecked for ground deployments—even wet peat, marsh banks, rice paddies, or compost use
+                      the standard ground collar. Check this <strong>only</strong> to float the chamber (CO₂-only or
+                      CO₂ + CH₄) on open standing water (ponds, lakes, flooded marshes, or tidal edges): adds an OD
+                      520×90 mm EVA float (&gt;2.8× righting stiffness), rigid ASA/HDPE clamp rings, 150 mm water-seal
+                      skirt, 600–800 g 316SS ballast, and shore tether.
                     </div>
                   </div>
                 </label>
+
+                <div className="integrity-box" style={{ marginTop: 14 }}>
+                  <div className="integrity-title">
+                    <Info size={15} /> Which Mode Should I Build? Soil vs. Wetland &amp; Why Dry Soil Skips CH₄
+                  </div>
+                  <p style={{ margin: '0 0 8px', fontSize: 13.2, lineHeight: 1.55 }}>
+                    Your gas sensors and your chamber base are two independent choices:{' '}
+                    <strong>every build starts with a ground soil collar</strong>, and you only add the optional
+                    floating collar if your chamber will sit directly on open water. Because methane behaves very
+                    differently in airy upland earth versus waterlogged ground, matching the sensor to your site saves
+                    money, soldering time, and solar power—without collecting empty noise.
+                  </p>
+                  <ul>
+                    <li>
+                      <strong>Ordinary dry upland soil? Choose <code>CO₂ Only</code> (no CH₄ sensor):</strong> The Soil
+                      Core measures CO₂ only—and on purpose. Well-aerated lawns, gardens, forests, and dry croplands
+                      typically <em>absorb</em> tiny traces of methane (~−1 to −2 mg C m⁻² d⁻¹), far below the{' '}
+                      <code>TGS2611-E00</code> sensor&rsquo;s pre-bench detection floor (~15–30+ mg C m⁻² d⁻¹). Adding
+                      CH₄ on dry soil buys mostly baseline noise while adding <strong>+$48.50</strong>,{' '}
+                      <strong>~22 perfboard solder joints</strong>, and <strong>+12.0 Wh/d</strong> from its always-on
+                      24/7 heater—more than doubling daily power draw (8.21→20.21 Wh/d on Feather S3; 10.89→22.89 Wh/d
+                      on DevKitC-1) and forcing a larger solar kit.
+                    </li>
+                    <li>
+                      <strong>Saturated ground, peat, or compost? Choose <code>CO₂ + CH₄</code> (no float kit needed):</strong>{' '}
+                      Waterlogged, oxygen-poor ground—peatlands, marsh banks, rice paddies, thawing permafrost margins,
+                      and warm compost piles—releases strong methane fluxes well into the <code>TGS2611-E00</code>
+                      &rsquo;s hotspot range. You can run <code>CO₂ + CH₄</code> right on the{' '}
+                      <strong>standard ground collar</strong> with the floating-collar box left unchecked.
+                    </li>
+                    <li>
+                      <strong>Open standing water? Add the Floating Collar to either mode:</strong> Check the optional{' '}
+                      <strong>OD 520 mm Floating Collar Kit</strong> only for ponds, lakes, flooded marshes, or tidal
+                      edges where you cannot press a collar into soil.{' '}
+                      <em>
+                        (Pre-bench alpha note: the <code>TGS2611-E00</code> ~15–30+ mg C m⁻² d⁻¹ detection floor is a
+                        pre-bench estimate pending physical bench and field co-location validation, and daily Wh figures
+                        come from our Lean 4 Theorem F7.5 energy algebra—not yet measured on field silicon. Never use
+                        this instrument as a life-safety gas alarm.)
+                      </em>
+                    </li>
+                  </ul>
+                </div>
               </div>
 
               <div className="config-group">
