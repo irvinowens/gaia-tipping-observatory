@@ -20,5 +20,28 @@ export default defineConfig({
     target: 'es2020',
     outDir: isSingle ? 'dist-single' : 'dist',
     assetsInlineLimit: isSingle ? 100_000_000 : 4096,
+    ...(isSingle
+      ? {}
+      : {
+          rollupOptions: {
+            output: {
+              manualChunks(id) {
+                if (!id.includes('node_modules')) return;
+                if (id.includes('/three/') || id.includes('/topojson-client/') || id.includes('/world-atlas/')) {
+                  return 'vendor-3d';
+                }
+                if (id.includes('/katex/') || id.includes('/dompurify/')) {
+                  return 'vendor-papers';
+                }
+                if (id.includes('/firebase/') || id.includes('/@firebase/')) {
+                  return 'vendor-firebase';
+                }
+                if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+                  return 'vendor-react';
+                }
+              },
+            },
+          },
+        }),
   },
 });

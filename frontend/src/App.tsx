@@ -1,19 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { SiteNav, SiteRoute } from './components/SiteNav';
 import { SiteFooter } from './components/SiteFooter';
+import { RouteLoadingFallback } from './components/RouteLoadingFallback';
 import { HomeDispatchView } from './views/HomeDispatchView';
-import { GlobeObservatoryView } from './views/GlobeObservatoryView';
-import { ScientificPapersView } from './views/ScientificPapersView';
-import { McpPortalView } from './views/McpPortalView';
-import { SensorsAlphaView } from './views/SensorsAlphaView';
 import {
-  EMBEDDED_BENCHMARKS,
-  EMBEDDED_DISPATCH,
-  EMBEDDED_GLOBAL_STATE,
-  EMBEDDED_HABITABILITY,
-  EMBEDDED_PAPERS,
-} from './data/embeddedData';
+  EMBEDDED_BENCHMARKS_LIGHT,
+  EMBEDDED_DISPATCH_LIGHT,
+  EMBEDDED_GLOBAL_STATE_LIGHT,
+  EMBEDDED_HABITABILITY_LIGHT,
+} from './data/embeddedLightData';
 import { auth, signInWithGooglePopup, signOutUser } from './firebase';
 import { trackSiteEvent } from './utils/telemetry';
 import {
@@ -23,6 +19,19 @@ import {
   PaperDocument,
   QuarterlyDispatch,
 } from './types';
+
+const GlobeObservatoryView = React.lazy(() =>
+  import('./views/GlobeObservatoryView').then((m) => ({ default: m.GlobeObservatoryView }))
+);
+const ScientificPapersView = React.lazy(() =>
+  import('./views/ScientificPapersView').then((m) => ({ default: m.ScientificPapersView }))
+);
+const McpPortalView = React.lazy(() =>
+  import('./views/McpPortalView').then((m) => ({ default: m.McpPortalView }))
+);
+const SensorsAlphaView = React.lazy(() =>
+  import('./views/SensorsAlphaView').then((m) => ({ default: m.SensorsAlphaView }))
+);
 
 const GITHUB_REPO_URL = 'https://github.com/irvinowens/gaia-tipping-observatory';
 
@@ -55,11 +64,11 @@ export const App: React.FC = () => {
     typeof window !== 'undefined' ? pathToRoute(window.location.pathname) : 'dispatch'
   );
 
-  const [globalState, setGlobalState] = useState<GlobalState>(EMBEDDED_GLOBAL_STATE);
-  const [benchmarks, setBenchmarks] = useState<BenchmarkData>(EMBEDDED_BENCHMARKS);
-  const [habitability, setHabitability] = useState<HabitabilityIndex>(EMBEDDED_HABITABILITY);
-  const [dispatch, setDispatch] = useState<QuarterlyDispatch>(EMBEDDED_DISPATCH);
-  const [papers, setPapers] = useState<PaperDocument[]>(EMBEDDED_PAPERS);
+  const [globalState, setGlobalState] = useState<GlobalState>(EMBEDDED_GLOBAL_STATE_LIGHT);
+  const [benchmarks, setBenchmarks] = useState<BenchmarkData>(EMBEDDED_BENCHMARKS_LIGHT);
+  const [habitability, setHabitability] = useState<HabitabilityIndex>(EMBEDDED_HABITABILITY_LIGHT);
+  const [dispatch, setDispatch] = useState<QuarterlyDispatch>(EMBEDDED_DISPATCH_LIGHT);
+  const [papers, setPapers] = useState<PaperDocument[]>([]);
 
   const [user, setUser] = useState<User | null>(null);
   const [authFallbackUrl, setAuthFallbackUrl] = useState<string | null>(null);
@@ -93,35 +102,86 @@ export const App: React.FC = () => {
     }
   };
 
-  // Fetch live data from Cloud Run API when available (falling back seamlessly to embedded snapshot)
+  // Fetch small live editorial endpoints immediately without blocking on full 3D dispersion grids
   useEffect(() => {
     let active = true;
-    (async () => {
+    const loadLight = async () => {
       try {
-        const [stRes, bmRes, habRes, dispRes, papRes] = await Promise.all([
-          fetch('/api/global-state'),
+        const [bmRes, habRes, dispRes] = await Promise.all([
           fetch('/api/benchmarks'),
           fetch('/api/habitability'),
           fetch('/api/dispatch'),
-          fetch('/api/papers'),
         ]);
         if (!active) return;
-        if (stRes.ok) setGlobalState(await stRes.json());
         if (bmRes.ok) setBenchmarks(await bmRes.json());
         if (habRes.ok) setHabitability(await habRes.json());
         if (dispRes.ok) setDispatch(await dispRes.json());
-        if (papRes.ok) {
-          const pj = await papRes.json();
-          if (Array.isArray(pj?.papers) && pj.papers.length > 0) setPapers(pj.papers);
+      } catch {
+        // Lightweight embedded snapshot already initialized
+      }
+    };
+    loadLight();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Fetch full global state (including 3D dispersion grids) when entering /globe or /mcp, falling back lazily offline
+  useEffect(() => {
+    if (route !== 'globe' && route !== 'mcp') return;
+    const hasDispersion = globalState.elements.some((el) => Boolean(el.dispersion));
+    if (hasDispersion) return;
+    let active = true;
+    (async () => {
+      try {
+        const stRes = await fetch('/api/global-state');
+        if (active && stRes.ok) {
+          setGlobalState(await stRes.json());
+          return;
         }
       } catch {
-        // Offline / standalone fallback already initialized
+        // Fall through to lazy offline snapshot
+      }
+      try {
+        const mod = await import('./data/embeddedData');
+        if (active) setGlobalState(mod.EMBEDDED_GLOBAL_STATE);
+      } catch {
+        // Ignore if unavailable
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [route, globalState.elements]);
+
+  // Fetch papers only when visiting /papers, falling back lazily to embedded papers offline
+  useEffect(() => {
+    if (route !== 'papers' || papers.length > 0) return;
+    let active = true;
+    (async () => {
+      try {
+        const papRes = await fetch('/api/papers');
+        if (active && papRes.ok) {
+          const pj = await papRes.json();
+          if (Array.isArray(pj?.papers) && pj.papers.length > 0) {
+            setPapers(pj.papers);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to lazy offline snapshot
+      }
+      try {
+        const mod = await import('./data/embeddedData');
+        if (active && mod.EMBEDDED_PAPERS.length > 0) setPapers(mod.EMBEDDED_PAPERS);
+      } catch {
+        // Ignore if unavailable
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [route, papers.length]);
 
   useEffect(() => {
     return onAuthStateChanged(auth, (u) => {
@@ -176,31 +236,33 @@ export const App: React.FC = () => {
         />
       )}
 
-      {route === 'globe' && (
-        <GlobeObservatoryView
-          globalState={globalState}
-          benchmarks={benchmarks}
-          user={user}
-          onEnsureSignedIn={ensureSignedIn}
-          authFallbackUrl={authFallbackUrl}
-          authError={authError}
-        />
-      )}
+      <Suspense fallback={<RouteLoadingFallback route={route} />}>
+        {route === 'globe' && (
+          <GlobeObservatoryView
+            globalState={globalState}
+            benchmarks={benchmarks}
+            user={user}
+            onEnsureSignedIn={ensureSignedIn}
+            authFallbackUrl={authFallbackUrl}
+            authError={authError}
+          />
+        )}
 
-      {route === 'papers' && (
-        <ScientificPapersView papers={papers} githubUrl={GITHUB_REPO_URL} />
-      )}
+        {route === 'papers' && (
+          <ScientificPapersView papers={papers} githubUrl={GITHUB_REPO_URL} />
+        )}
 
-      {route === 'mcp' && (
-        <McpPortalView
-          globalState={globalState}
-          benchmarks={benchmarks}
-          habitability={habitability}
-          githubUrl={GITHUB_REPO_URL}
-        />
-      )}
+        {route === 'mcp' && (
+          <McpPortalView
+            globalState={globalState}
+            benchmarks={benchmarks}
+            habitability={habitability}
+            githubUrl={GITHUB_REPO_URL}
+          />
+        )}
 
-      {route === 'sensors' && <SensorsAlphaView githubUrl={GITHUB_REPO_URL} />}
+        {route === 'sensors' && <SensorsAlphaView githubUrl={GITHUB_REPO_URL} />}
+      </Suspense>
 
       {route !== 'globe' && (
         <SiteFooter

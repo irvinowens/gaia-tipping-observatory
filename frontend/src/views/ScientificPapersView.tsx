@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import { BookOpen, ExternalLink, Printer } from 'lucide-react';
 import { PaperDocument } from '../types';
 import { trackSiteEvent } from '../utils/telemetry';

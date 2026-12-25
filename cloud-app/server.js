@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
@@ -293,6 +294,90 @@ app.use(
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   })
 );
+
+// Zero-dependency Brotli/Gzip compression for JS/CSS/HTML/SVG/JSON responses
+const COMPRESSIBLE_CT_RE =
+  /^(?:text\/|application\/(?:javascript|json|manifest\+json|xml)|image\/svg\+xml)/i;
+
+app.use((req, res, next) => {
+  if (req.method === 'HEAD' || req.headers.range) return next();
+  const ae = String(req.headers['accept-encoding'] || '');
+  const encoding = /\bbr\b/i.test(ae) ? 'br' : /\bgzip\b/i.test(ae) ? 'gzip' : null;
+  if (!encoding) return next();
+
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  let decided = false;
+  let compressor = null;
+
+  const decide = (firstChunk) => {
+    if (decided) return;
+    decided = true;
+    const status = res.statusCode;
+    const ct = String(res.getHeader('Content-Type') || '');
+    const ce = res.getHeader('Content-Encoding');
+    const cl = Number(res.getHeader('Content-Length') || 0);
+    const shouldCompress =
+      status !== 204 &&
+      status !== 304 &&
+      !ce &&
+      COMPRESSIBLE_CT_RE.test(ct) &&
+      (cl === 0 || cl >= 1024) &&
+      !(cl === 0 && firstChunk && firstChunk.length < 1024 && res.writableEnded);
+
+    if (!shouldCompress) return;
+
+    res.vary('Accept-Encoding');
+    res.setHeader('Content-Encoding', encoding);
+    res.removeHeader('Content-Length');
+    const etag = res.getHeader('ETag');
+    if (typeof etag === 'string' && etag.startsWith('"')) {
+      res.setHeader('ETag', `W/${etag}`);
+    }
+
+    compressor =
+      encoding === 'br'
+        ? zlib.createBrotliCompress({
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
+          })
+        : zlib.createGzip({ level: 6 });
+
+    compressor.on('data', (chunk) => {
+      origWrite(chunk);
+    });
+    compressor.on('end', () => {
+      origEnd();
+    });
+    compressor.on('error', () => {
+      if (!res.writableEnded) origEnd();
+    });
+  };
+
+  res.write = (chunk, enc, cb) => {
+    decide(chunk);
+    if (compressor) return compressor.write(chunk, enc, cb);
+    return origWrite(chunk, enc, cb);
+  };
+
+  res.end = (chunk, enc, cb) => {
+    if (typeof chunk === 'function') {
+      cb = chunk;
+      chunk = undefined;
+      enc = undefined;
+    } else if (typeof enc === 'function') {
+      cb = enc;
+      enc = undefined;
+    }
+    decide(chunk);
+    if (compressor) {
+      if (chunk !== undefined) compressor.write(chunk, enc);
+      return compressor.end(cb);
+    }
+    return origEnd(chunk, enc, cb);
+  };
+
+  next();
+});
 
 // Split CORS policies: open on public read/MCP endpoints, explicit allowlist on authenticated/compute endpoints
 const publicCors = cors({
