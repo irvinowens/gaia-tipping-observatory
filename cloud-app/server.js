@@ -343,13 +343,22 @@ app.use((req, res, next) => {
         : zlib.createGzip({ level: 6 });
 
     compressor.on('data', (chunk) => {
-      origWrite(chunk);
+      if (!origWrite(chunk)) {
+        compressor.pause();
+        res.once('drain', () => compressor.resume());
+      }
+    });
+    compressor.on('drain', () => {
+      res.emit('drain');
     });
     compressor.on('end', () => {
       origEnd();
     });
     compressor.on('error', () => {
       if (!res.writableEnded) origEnd();
+    });
+    res.on('close', () => {
+      if (compressor && !compressor.destroyed) compressor.destroy();
     });
   };
 
