@@ -209,8 +209,8 @@ export const BOM_ITEMS: BomItem[] = [
     id: 'servo_fan_reed',
     slot: '09',
     role: 'Waterproof Servo, Full-5V Quiet Fan & Reed Interlock',
-    partName: 'DS3218MG 20.5 kg·cm IP66 Servo + Sunon MF30070V3-1000U-A99 (5 V, 15.5 dBA) + Littelfuse 59140-010 Reed + 4×2 mm N35 Magnet',
-    sku: 'DS3218MG + Sunon MF30070V3 + 59140-010 + 4×2mm N35',
+    partName: 'DS3218MG 20.5 kg·cm 180° IP66 Servo + Sunon MF30100V2-1000U-A99 (5 V 30×10 mm) + Littelfuse 59140-010 Reed + 4×2 mm N35 Magnet',
+    sku: 'DS3218MG (180°) + Sunon MF30100V2-1000U-A99 + 59140-010 + 4×2mm N35',
     priceMin: 27.0,
     priceMax: 27.0,
     vendorLinks: [

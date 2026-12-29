@@ -33,12 +33,19 @@ import {
   VALIDATION_WEEKENDS,
   WEATHER_LIMITS,
 } from '../data/sensorsAlphaData';
+import {
+  buildDigiKeyCartCsv,
+  buildShoppingCartItems,
+  CartLineItem,
+  STORE_CART_META,
+  StoreId,
+} from '../data/sensorsCartData';
 
 interface SensorsAlphaViewProps {
   githubUrl: string;
 }
 
-const STORAGE_KEY = 'gaia_flux_bom_checked_v2';
+const STORAGE_KEY = 'gaia_flux_bom_checked_v3';
 
 interface LightboxState {
   src: string;
@@ -54,11 +61,20 @@ function formatPriceRange(min: number, max: number): string {
   return `$${lo}–$${hi}`;
 }
 
+const STORE_BUTTON_LABEL: Record<StoreId, string> = {
+  digikey: 'Buy at DigiKey ↗',
+  pololu: 'Buy at Pololu ↗',
+  amazon: 'Find on Amazon ↗',
+  specialty_ch4: 'Find Stock (Octopart) ↗',
+};
+
 export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl }) => {
   const [mode, setMode] = useState<MeasurementMode>('co2_core');
   const [mcu, setMcu] = useState<McuOption>('feather_s3');
   const [floatingKit, setFloatingKit] = useState<boolean>(false);
   const [powerTierId, setPowerTierId] = useState<PowerTierId>('solar_global_south');
+  const [has3dPrinter, setHas3dPrinter] = useState<boolean>(true);
+  const [bomViewMode, setBomViewMode] = useState<'by_store' | 'by_slot'>('by_store');
   const [copiedMd, setCopiedMd] = useState<boolean>(false);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const [zoomed2x, setZoomed2x] = useState<boolean>(false);
@@ -119,13 +135,43 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
     return BOM_ITEMS.filter((item) => allowedCategories.has(item.category));
   }, [mode, mcu, floatingKit, powerTierId]);
 
+  const cartItems = useMemo<CartLineItem[]>(
+    () => buildShoppingCartItems({ mode, mcu, powerTierId, floatingKit, has3dPrinter }),
+    [mode, mcu, powerTierId, floatingKit, has3dPrinter]
+  );
+
+  const cartGroups = useMemo(() => {
+    const order: StoreId[] = ['digikey', 'pololu', 'amazon', 'specialty_ch4'];
+    return order
+      .map((storeId) => {
+        const items = cartItems.filter((it) => it.store === storeId);
+        let minSum = 0;
+        let maxSum = 0;
+        let checked = 0;
+        for (const it of items) {
+          minSum += it.priceMin;
+          maxSum += it.priceMax;
+          if (checkedMap[it.id]) checked += 1;
+        }
+        return {
+          meta: STORE_CART_META[storeId],
+          items,
+          minSum,
+          maxSum,
+          checked,
+        };
+      })
+      .filter((g) => g.items.length > 0);
+  }, [cartItems, checkedMap]);
+
   const totals = useMemo(() => {
     let minSum = 0;
     let maxSum = 0;
     let remainingMin = 0;
     let remainingMax = 0;
     let checkedCount = 0;
-    for (const item of activeItems) {
+    const list = bomViewMode === 'by_store' ? cartItems : activeItems;
+    for (const item of list) {
       minSum += item.priceMin;
       maxSum += item.priceMax;
       if (checkedMap[item.id]) {
@@ -135,8 +181,8 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
         remainingMax += item.priceMax;
       }
     }
-    return { minSum, maxSum, remainingMin, remainingMax, checkedCount };
-  }, [activeItems, checkedMap]);
+    return { minSum, maxSum, remainingMin, remainingMax, checkedCount, totalCount: list.length };
+  }, [activeItems, cartItems, bomViewMode, checkedMap]);
 
   const toggleItem = (id: string) => {
     setCheckedMap((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -144,6 +190,17 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
 
   const resetChecklist = () => {
     setCheckedMap({});
+  };
+
+  const downloadDigiKeyCsv = () => {
+    const csv = buildDigiKeyCartCsv(cartItems);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gaia-digikey-cart-${mode}-${mcu}-${powerTierId}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const mcuLabel = mcu === 'feather_s3' ? 'Feather ESP32-S3' : 'ESP32-S3-DevKitC-1';
@@ -155,14 +212,24 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
     const lines = [
       `# GAIA Open Flux Chamber v1 (Rev 2 Alpha · Pre-Bench) — Shopping Checklist`,
       `Configuration: ${buildLabel}`,
-      `Estimated Single-Unit Street Total: ~$${Math.round(totals.minSum)}–$${Math.round(totals.maxSum)} USD (plus ~$20–$40 shipping & optional $45–$100 3D print service if no printer)`,
+      `Estimated Single-Unit Street Total: ~$${Math.round(totals.minSum)}–$${Math.round(totals.maxSum)} USD`,
       ``,
-      ...activeItems.map((it) => {
-        const mark = checkedMap[it.id] ? 'x' : ' ';
-        const price = formatPriceRange(it.priceMin, it.priceMax);
-        const links = it.vendorLinks.map((v) => `[${v.label}](${v.url})`).join(' · ');
-        return `- [${mark}] **${it.role}** — ${it.partName} (\`${it.sku}\`, ${price}) — ${links}`;
-      }),
+      ...(bomViewMode === 'by_store'
+        ? cartGroups.flatMap((g) => [
+            `## ${g.meta.title} (${g.items.length} items)`,
+            ...g.items.map((it) => {
+              const mark = checkedMap[it.id] ? 'x' : ' ';
+              const qtyText = it.unitLabel ? `${it.unitLabel}` : `Qty ×${it.qty}`;
+              return `- [${mark}] **${qtyText}** — ${it.name}${it.mpn ? ` (\`${it.mpn}\`)` : ''} — [Link](${it.url})${it.pickSpec ? ` · _${it.pickSpec}_` : ''}`;
+            }),
+            ``,
+          ])
+        : activeItems.map((it) => {
+            const mark = checkedMap[it.id] ? 'x' : ' ';
+            const price = formatPriceRange(it.priceMin, it.priceMax);
+            const links = it.vendorLinks.map((v) => `[${v.label}](${v.url})`).join(' · ');
+            return `- [${mark}] **${it.role}** — ${it.partName} (\`${it.sku}\`, ${price}) — ${links}`;
+          })),
       ``,
       `> ALPHA NOTICE: Pre-bench specification requiring minimal through-hole soldering (~15–43 large pins, zero SMD). Never use silicone near TGS2611-E00; keep Box 1 dry-shore ≥2.0 m downwind; never charge standard LiFePO₄ < 0 °C.`,
     ];
@@ -795,21 +862,23 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
         <div className="ed-container">
           <div className="bom-header">
             <div>
-              <div className="section-kicker">VERIFIED REV 2 PARTS &amp; DIRECT VENDOR LINKS</div>
+              <div className="section-kicker">
+                CONSOLIDATED SHOPPING LIST · {cartGroups.length} CLEAN CARTS MAX
+              </div>
               <h2 className="sensors-h2" style={{ marginTop: 4, marginBottom: 6 }}>
-                Your Custom Parts List ({activeItems.length} items)
+                Your Custom Parts List ({totals.totalCount} checkable items)
               </h2>
               <div className="bom-progress-row">
                 <div className="bom-progress-track">
                   <div
                     className="bom-progress-fill"
                     style={{
-                      width: `${activeItems.length > 0 ? (totals.checkedCount / activeItems.length) * 100 : 0}%`,
+                      width: `${totals.totalCount > 0 ? (totals.checkedCount / totals.totalCount) * 100 : 0}%`,
                     }}
                   />
                 </div>
                 <span className="mono bom-progress-text">
-                  {totals.checkedCount} of {activeItems.length} checked · ~${Math.round(totals.remainingMin)}–$
+                  {totals.checkedCount} of {totals.totalCount} in cart · ~${Math.round(totals.remainingMin)}–$
                   {Math.round(totals.remainingMax)} remaining
                 </span>
               </div>
@@ -840,57 +909,226 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
             </div>
           </div>
 
-          <div className="bom-list" role="list">
-            {activeItems.map((item) => {
-              const isChecked = Boolean(checkedMap[item.id]);
-              return (
-                <div
-                  key={item.id}
-                  role="listitem"
-                  className={`bom-row ${isChecked ? 'checked' : ''}`}
-                >
-                  <label className="bom-check-wrap" aria-label={`Mark ${item.role} as ordered`}>
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => toggleItem(item.id)}
-                    />
-                    <span className="bom-check-box" aria-hidden="true">
-                      {isChecked && <Check size={13} strokeWidth={3} />}
-                    </span>
-                  </label>
+          {/* VIEW SWITCHER + 3D PRINTER TOGGLE */}
+          <div className="bom-controls-strip">
+            <div className="bom-view-tabs" role="tablist" aria-label="Shopping list view mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={bomViewMode === 'by_store'}
+                className={`bom-view-tab ${bomViewMode === 'by_store' ? 'active' : ''}`}
+                onClick={() => setBomViewMode('by_store')}
+              >
+                Shop by Store ({cartGroups.length} Carts · Recommended)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={bomViewMode === 'by_slot'}
+                className={`bom-view-tab ${bomViewMode === 'by_slot' ? 'active' : ''}`}
+                onClick={() => setBomViewMode('by_slot')}
+              >
+                Engineering View (By Slot 01–12)
+              </button>
+            </div>
 
-                  <div className="bom-main">
-                    <div className="bom-title-line">
-                      <span className="bom-slot mono">{item.slot}</span>
-                      <span className="bom-role">{item.role}</span>
-                      {item.warningBadge && <span className="bom-warn-tag">{item.warningBadge}</span>}
+            <div className="bom-printer-toggle" role="group" aria-label="3D printer ownership">
+              <span className="bom-printer-label">3D Prints:</span>
+              <button
+                type="button"
+                className={`bom-mini-pill ${has3dPrinter ? 'active' : ''}`}
+                onClick={() => setHas3dPrinter(true)}
+              >
+                I have a 3D printer (buy ASA)
+              </button>
+              <button
+                type="button"
+                className={`bom-mini-pill ${!has3dPrinter ? 'active' : ''}`}
+                onClick={() => setHas3dPrinter(false)}
+              >
+                No printer (outsource prints)
+              </button>
+            </div>
+          </div>
+
+          {/* UPFRONT TOOLS NOTICE (COLLAPSIBLE SO BEGINNERS SEE IT BEFORE BUYING) */}
+          <details className="bom-tools-callout">
+            <summary className="bom-tools-summary">
+              <Wrench size={15} />
+              <span>
+                <strong>Before you buy parts:</strong> You&apos;ll also need a soldering iron (~15–43 large
+                through-hole pins), multimeter, wire stripper/ferrule crimper, and 3D-printed parts —{' '}
+                <em>click to see full tools list</em>
+              </span>
+            </summary>
+            <ul className="bom-tools-list">
+              {REQUIRED_TOOLS.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </details>
+
+          {bomViewMode === 'by_store' ? (
+            <div className="store-carts-stack">
+              {cartGroups.map((group) => (
+                <div key={group.meta.id} className="store-cart-card">
+                  <div className="store-cart-header">
+                    <div>
+                      <div className="store-cart-kicker mono">
+                        {group.meta.badge} · {group.checked}/{group.items.length} checked · est.{' '}
+                        {formatPriceRange(group.minSum, group.maxSum)}
+                      </div>
+                      <h3 className="store-cart-title">{group.meta.title}</h3>
+                      <p className="store-cart-sub">{group.meta.subtitle}</p>
                     </div>
-                    <div className="bom-part">{item.partName}</div>
-                    <div className="bom-sku mono">{item.sku}</div>
-                    <div className="bom-note">{item.note}</div>
+                    {group.meta.id === 'digikey' && (
+                      <button
+                        type="button"
+                        className="btn-ed-primary"
+                        onClick={downloadDigiKeyCsv}
+                        style={{ whiteSpace: 'nowrap' }}
+                      >
+                        <Download size={14} />
+                        <span>Download DigiKey Cart CSV</span>
+                      </button>
+                    )}
                   </div>
+                  <div className="store-cart-tip">{group.meta.tip}</div>
 
-                  <div className="bom-right">
-                    <div className="bom-price mono">{formatPriceRange(item.priceMin, item.priceMax)}</div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
-                      {item.vendorLinks.map((vl) => (
-                        <a
-                          key={vl.url + vl.label}
-                          href={vl.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="bom-vendor-link"
+                  <div className="bom-list" role="list">
+                    {group.items.map((item) => {
+                      const isChecked = Boolean(checkedMap[item.id]);
+                      const qtyBadgeText = item.unitLabel ? item.unitLabel : `QTY ×${item.qty}`;
+                      return (
+                        <div
+                          key={item.id}
+                          role="listitem"
+                          className={`bom-row ${isChecked ? 'checked' : ''}`}
                         >
-                          <span>{vl.label}</span>
-                        </a>
-                      ))}
-                    </div>
+                          <label className="bom-check-wrap" aria-label={`Mark ${item.name} as added to cart`}>
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleItem(item.id)}
+                            />
+                            <span className="bom-check-box" aria-hidden="true">
+                              {isChecked && <Check size={13} strokeWidth={3} />}
+                            </span>
+                          </label>
+
+                          <div className="bom-main">
+                            <div className="bom-title-line">
+                              <span className={`bom-qty-pill mono ${item.qty > 1 ? 'multi' : ''}`}>
+                                {qtyBadgeText}
+                              </span>
+                              <span className="bom-slot mono">Slot {item.slot}</span>
+                              <span className="bom-role">{item.name}</span>
+                              {item.warningBadge && <span className="bom-warn-tag">{item.warningBadge}</span>}
+                            </div>
+                            {item.mpn && (
+                              <div className="bom-sku mono">Part #: {item.mpn}</div>
+                            )}
+                            {item.pickSpec && (
+                              <div className="bom-pick-chip">
+                                <strong>What to pick:</strong> {item.pickSpec.replace(/^Pick:\s*/i, '')}
+                              </div>
+                            )}
+                            {item.note && <div className="bom-note">{item.note}</div>}
+                          </div>
+
+                          <div className="bom-right">
+                            <div className="bom-price mono">{formatPriceRange(item.priceMin, item.priceMax)}</div>
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="bom-vendor-link bom-vendor-primary"
+                            >
+                              <span>
+                                {item.id === 'outsource_3d_prints'
+                                  ? 'Download STLs (GitHub) ↗'
+                                  : STORE_BUTTON_LABEL[item.store]}
+                              </span>
+                            </a>
+                            {item.backupLinks && item.backupLinks.length > 0 && (
+                              <details className="bom-alt-details">
+                                <summary className="bom-alt-summary">Out of stock? Alt store ▾</summary>
+                                <div className="bom-alt-links">
+                                  {item.backupLinks.map((bl) => (
+                                    <a
+                                      key={bl.url + bl.label}
+                                      href={bl.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="bom-alt-link"
+                                    >
+                                      {bl.label}
+                                    </a>
+                                  ))}
+                                </div>
+                              </details>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bom-list" role="list">
+              {activeItems.map((item) => {
+                const isChecked = Boolean(checkedMap[item.id]);
+                return (
+                  <div
+                    key={item.id}
+                    role="listitem"
+                    className={`bom-row ${isChecked ? 'checked' : ''}`}
+                  >
+                    <label className="bom-check-wrap" aria-label={`Mark ${item.role} as ordered`}>
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => toggleItem(item.id)}
+                      />
+                      <span className="bom-check-box" aria-hidden="true">
+                        {isChecked && <Check size={13} strokeWidth={3} />}
+                      </span>
+                    </label>
+
+                    <div className="bom-main">
+                      <div className="bom-title-line">
+                        <span className="bom-slot mono">{item.slot}</span>
+                        <span className="bom-role">{item.role}</span>
+                        {item.warningBadge && <span className="bom-warn-tag">{item.warningBadge}</span>}
+                      </div>
+                      <div className="bom-part">{item.partName}</div>
+                      <div className="bom-sku mono">{item.sku}</div>
+                      <div className="bom-note">{item.note}</div>
+                    </div>
+
+                    <div className="bom-right">
+                      <div className="bom-price mono">{formatPriceRange(item.priceMin, item.priceMax)}</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
+                        {item.vendorLinks.map((vl) => (
+                          <a
+                            key={vl.url + vl.label}
+                            href={vl.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bom-vendor-link"
+                          >
+                            <span>{vl.label}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <div className="banned-parts-strip">
             <strong>Hardware Traps to Avoid:</strong> Never use generic <code>$3</code> 5 V opto-relays (fail on

@@ -3126,3 +3126,233 @@
   .orb-wireframe::after { animation: none; }
 }
 
+/* ==========================================================================
+   CONSOLIDATED STORE CART VIEW (SENSORS BOM)
+   ========================================================================== */
+.bom-controls-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.bom-view-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ed-border);
+  background: var(--ed-surface-alt);
+}
+
+.bom-view-tab {
+  padding: 7px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ed-ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.bom-view-tab.active {
+  background: var(--ed-surface);
+  color: var(--ed-ink);
+  border-color: var(--ed-border-strong);
+  box-shadow: 0 1px 2px rgba(26, 25, 22, 0.06);
+}
+
+.bom-printer-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bom-printer-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ed-ink-muted);
+  margin-right: 2px;
+}
+
+.bom-mini-pill {
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--ed-border-strong);
+  background: var(--ed-surface);
+  color: var(--ed-ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bom-mini-pill.active {
+  border-color: var(--ed-cerulean);
+  background: rgba(15, 76, 129, 0.09);
+  color: var(--ed-cerulean);
+}
+
+.bom-tools-callout {
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ed-border-strong);
+  background: var(--ed-surface-alt);
+  padding: 11px 16px;
+}
+
+.bom-tools-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ed-ink-secondary);
+}
+
+.bom-tools-list {
+  margin: 10px 0 2px 22px;
+  padding: 0;
+  font-size: 12.6px;
+  line-height: 1.55;
+  color: var(--ed-ink-muted);
+}
+
+.bom-tools-list li {
+  margin-bottom: 4px;
+}
+
+.store-carts-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.store-cart-card {
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--ed-surface);
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(26, 25, 22, 0.04);
+}
+
+.store-cart-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 12px;
+  background: var(--ed-surface-alt);
+  border-bottom: 1px solid var(--ed-border);
+}
+
+.store-cart-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ed-cerulean);
+  margin-bottom: 3px;
+}
+
+.store-cart-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ed-ink);
+}
+
+.store-cart-sub {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--ed-ink-muted);
+}
+
+.store-cart-tip {
+  padding: 9px 20px;
+  font-size: 12.5px;
+  color: var(--ed-ink-secondary);
+  background: rgba(15, 76, 129, 0.05);
+  border-bottom: 1px solid var(--ed-border);
+}
+
+.store-cart-card .bom-list {
+  border: none;
+  border-radius: 0;
+}
+
+.bom-qty-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--ed-surface-alt);
+  border: 1px solid var(--ed-border-strong);
+  color: var(--ed-ink);
+}
+
+.bom-qty-pill.multi {
+  background: var(--ed-amber-soft);
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.bom-pick-chip {
+  margin: 5px 0 3px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 76, 129, 0.06);
+  border-left: 3px solid var(--ed-cerulean);
+  font-size: 12.4px;
+  line-height: 1.45;
+  color: var(--ed-ink);
+}
+
+.bom-vendor-primary {
+  background: var(--ed-surface);
+  border-color: var(--ed-cerulean);
+  color: var(--ed-cerulean) !important;
+}
+
+.bom-vendor-primary:hover {
+  background: var(--ed-cerulean);
+  color: #ffffff !important;
+}
+
+.bom-alt-details {
+  margin-top: 2px;
+  text-align: right;
+}
+
+.bom-alt-summary {
+  font-size: 11.5px;
+  color: var(--ed-ink-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.bom-alt-summary:hover {
+  color: var(--ed-cerulean);
+}
+
+.bom-alt-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.bom-alt-link {
+  font-size: 11.5px;
+  color: var(--ed-cerulean);
+  text-decoration: underline;
+}
+
+
