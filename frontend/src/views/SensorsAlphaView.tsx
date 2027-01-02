@@ -1025,8 +1025,12 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                               <span className="bom-role">{item.name}</span>
                               {item.warningBadge && <span className="bom-warn-tag">{item.warningBadge}</span>}
                             </div>
-                            {item.mpn && (
-                              <div className="bom-sku mono">Part #: {item.mpn}</div>
+                            {(item.dkpn || item.mpn) && (
+                              <div className="bom-sku mono">
+                                {item.dkpn ? `DigiKey #: ${item.dkpn}` : ''}
+                                {item.dkpn && item.mpn ? ' · ' : ''}
+                                {item.mpn ? `MPN: ${item.mpn}` : ''}
+                              </div>
                             )}
                             {item.pickSpec && (
                               <div className="bom-pick-chip">

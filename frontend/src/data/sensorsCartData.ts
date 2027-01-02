@@ -9,7 +9,8 @@ export interface CartLineItem {
   name: string;
   qty: number;
   unitLabel?: string;
-  mpn?: string; // Exact Manufacturer Part Number for DigiKey Cart CSV upload
+  mpn?: string; // Exact Manufacturer Part Number
+  dkpn?: string; // Exact DigiKey Part Number (-ND, MOQ 1 / Cut Tape) for 1-click CSV upload
   url: string;
   pickSpec?: string; // Plain-English "Pick this exact option" guardrail for beginners
   note?: string;
@@ -35,7 +36,7 @@ export const STORE_CART_META: Record<StoreId, StoreCartMeta> = {
     title: 'Cart 1 · DigiKey (All Sensors & Precision Electronics)',
     subtitle: 'One single checkout replaces separate Adafruit, DFRobot, and Mouser orders.',
     badge: '1-Click CSV Import Supported',
-    tip: 'Tip: Click "Download DigiKey Cart CSV" below and upload it at digikey.com/en/mylists or Cart Upload to add every exact part & quantity in one step.',
+    tip: 'Tip: Click "Download DigiKey Cart CSV" below, then upload at digikey.com/en/mylists (Upload a File) and click "Add to Cart". Every row uses an exact single-unit / Cut-Tape DigiKey Part Number (-ND) so auto-matching works cleanly.',
   },
   pololu: {
     id: 'pololu',
@@ -101,6 +102,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
         name: 'Adafruit Feather ESP32-S3 Microcontroller (PID 5477)',
         qty: 1,
         mpn: '5477',
+        dkpn: '1528-5477-ND',
         url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/5477/16583982',
         note: 'Recommended for solar (<2 mA light-sleep). Wire +5 V to "USB" terminal (never BAT or 3V).',
         priceMin: 17.5,
@@ -114,6 +116,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
         name: 'Adafruit Terminal Block Breakout FeatherWing (PID 2926)',
         qty: 1,
         mpn: '2926',
+        dkpn: '1528-1627-ND',
         url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/2926/5959339',
         note: 'Gives labeled screw terminals for the Feather S3 (~28 large through-hole header pins to solder).',
         priceMin: 14.95,
@@ -129,6 +132,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Pre-Soldered ESP32-S3-DevKitC-1-N8 (Budget MCU)',
       qty: 1,
       mpn: 'ESP32-S3-DEVKITC-1-N8',
+      dkpn: '1965-ESP32-S3-DEVKITC-1-N8-ND',
       url: 'https://www.digikey.com/en/products/detail/espressif-systems/ESP32-S3-DEVKITC-1-N8/15199021',
       note: 'Zero MCU header soldering. Adds +2.68 Wh/d idle draw (auto-sizes G2 panel to 60 W). Plug USB-C into UART port only.',
       warningBadge: 'UART PORT · +2.68 Wh/d',
@@ -155,6 +159,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Adafruit SCD-41 CO₂ Sensor (STEMMA QT · PID 5190)',
       qty: 1,
       mpn: '5190',
+      dkpn: '1528-5190-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/5190/15194670',
       note: 'Plug-and-play CO₂ photoacoustic sensor. Mount with closed-cell EPDM foam pads (never silicone).',
       warningBadge: 'ZERO SILICONE',
@@ -169,6 +174,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Adafruit SHT45 Temp/RH Sensor w/ PTFE Filter (PID 6174)',
       qty: 1,
       mpn: '6174',
+      dkpn: '1528-6174-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/6174/25981346',
       note: 'Factory hydrophobic PTFE membrane protects against >95% chamber humidity.',
       priceMin: 14.95,
@@ -182,6 +188,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Adafruit BMP580 Precision Barometer (STEMMA QT · PID 6411)',
       qty: 1,
       mpn: '6411',
+      dkpn: '1528-6411-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/6411/27545867',
       note: 'Detects clogged chamber vent tubes at ±0.08 Pa resolution. (Buy ONLY this — no need to also buy BMP390.)',
       priceMin: 7.95,
@@ -198,6 +205,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Adafruit DS3231 Precision Offline Clock (STEMMA QT · PID 5188)',
       qty: 1,
       mpn: '5188',
+      dkpn: '1528-5188-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/5188/15189155',
       note: 'Keeps exact UTC timestamps offline for months.',
       priceMin: 13.95,
@@ -211,6 +219,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Panasonic CR1220 3 V Lithium Coin Cell (for DS3231 Clock)',
       qty: 1,
       mpn: 'CR1220',
+      dkpn: 'P033-ND',
       url: 'https://www.digikey.com/en/products/detail/panasonic-energy/CR1220/269740',
       note: 'Required backup battery for the DS3231 clock board.',
       priceMin: 1.5,
@@ -223,6 +232,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Adafruit 3.3 V Passive MicroSD Card Reader Breakout (PID 4682)',
       qty: 1,
       mpn: '4682',
+      dkpn: '1528-4682-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/4682/12822319',
       note: 'You need BOTH this reader board AND the MicroSD memory card (in Cart 3 Amazon).',
       priceMin: 3.5,
@@ -236,6 +246,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Adafruit STEMMA QT 100 mm Sensor Cable (PID 4210)',
       qty: stemma100Qty,
       mpn: '4210',
+      dkpn: '1528-4210-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/4210/10230021',
       note: `Quantity auto-summed to ×${stemma100Qty} for your selected board${isCh4 ? ' + ADS1115 CH₄ module' : ''}.`,
       priceMin: Number((0.95 * stemma100Qty).toFixed(2)),
@@ -248,6 +259,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Adafruit STEMMA QT 200 mm Sensor Cable (PID 4401)',
       qty: 1,
       mpn: '4401',
+      dkpn: '1528-4401-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/4401/10824265',
       note: 'Connects Box 2 to the dome sensor chain through the bottom PG7 gland.',
       priceMin: 0.95,
@@ -263,6 +275,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Adafruit STEMMA QT to Male Header Cable (PID 4209 · DevKitC Only)',
       qty: 1,
       mpn: '4209',
+      dkpn: '1528-4209-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/4209/10230003',
       note: 'CRITICAL: Wire Red to 3V3 ONLY — NEVER +5 V!',
       warningBadge: 'RED WIRE -> 3V3 ONLY',
@@ -279,6 +292,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'DFRobot DFR0457 MOSFET Switch (Fan Control Only)',
       qty: 1,
       mpn: 'DFR0457',
+      dkpn: '1738-1297-ND',
       url: 'https://www.digikey.com/en/products/detail/dfrobot/DFR0457/7087194',
       note: 'Switches the 5 V mixing fan only — NEVER use for the servo.',
       warningBadge: 'FAN ONLY',
@@ -293,8 +307,9 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Yageo 220 Ω 1% 1/4W Axial Resistor (Servo PWM Protection)',
       qty: 2,
       mpn: 'MFR-25FRF52-220R',
+      dkpn: '13-MFR-25FRF52-220RCT-ND',
       url: 'https://www.digikey.com/en/products/detail/yageo/MFR-25FRF52-220R/9138942',
-      note: '1 needed + 1 spare ($0.10 each). Goes inline on the servo signal wire.',
+      note: '1 needed + 1 spare ($0.10 each, Cut Tape MOQ 1). Goes inline on the servo signal wire.',
       priceMin: 0.2,
       priceMax: 0.2,
     },
@@ -305,8 +320,9 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Yageo 100 kΩ 1% 1/4W Axial Resistor (Servo Fail-Safe Pull-Down)',
       qty: 2,
       mpn: 'MFR-25FRF52-100K',
+      dkpn: '13-MFR-25FRF52-100KCT-ND',
       url: 'https://www.digikey.com/en/products/detail/yageo/MFR-25FRF52-100K/14630',
-      note: '1 needed + 1 spare ($0.10 each). Pulls Pololu #2809 CTRL safely OFF on brownout/reset.',
+      note: '1 needed + 1 spare ($0.10 each, Cut Tape MOQ 1). Pulls Pololu #2809 CTRL safely OFF on brownout/reset.',
       priceMin: 0.2,
       priceMax: 0.2,
     },
@@ -317,6 +333,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Sunon MF30100V2-1000U-A99 Quiet 5 V 30×10 mm Mixing Fan',
       qty: 1,
       mpn: 'MF30100V2-1000U-A99',
+      dkpn: 'MF30100V2-1000U-A99-ND',
       url: 'https://www.digikey.com/en/products/detail/sunon-fans/MF30100V2-1000U-A99/10441404',
       note: 'Runs at full 5.0 V via DFR0457 for reliable cold starts and gentle headspace mixing.',
       priceMin: 11.0,
@@ -329,6 +346,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Littelfuse 59140-010 Waterproof Reed Switch (Lid-Closed Sensor)',
       qty: 1,
       mpn: '59140-010',
+      dkpn: '59140-010-ND',
       url: 'https://www.digikey.com/en/products/detail/littelfuse-inc/59140-010/43977',
       note: 'Confirms lid is tightly sealed before starting each flux measurement.',
       priceMin: 4.5,
@@ -341,6 +359,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'Amphenol LTW M12 IP68 ePTFE Breather Vent Plug',
       qty: breatherQty,
       mpn: 'VENT-PS1NBK-N8001',
+      dkpn: '1754-1228-ND',
       url: 'https://www.digikey.com/en/products/detail/amphenol-ltw/VENT-PS1NBK-N8001/7898283',
       note: isSolar
         ? 'Quantity auto-summed to ×2: 1 for Box 2 (chamber pod) + 1 for Box 1 (shore battery box).'
@@ -355,6 +374,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: 'MG Chemicals 419D Silicone-Free Acrylic Conformal Coat (55 mL)',
       qty: 1,
       mpn: '419D-55ML',
+      dkpn: '473-1388-ND',
       url: 'https://www.digikey.com/en/products/detail/mg-chemicals/419D-55ML/9657990',
       note: 'Brush onto Box 2 PCBs (mask jacks/SD/sensors). NEVER use silicone 422C! One bottle coats 5+ builds.',
       warningBadge: 'SILICONE-FREE ONLY',
@@ -372,6 +392,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
         name: 'Adafruit ADS1115 16-Bit ADC (STEMMA QT · PID 1085)',
         qty: 1,
         mpn: '1085',
+        dkpn: '1528-1085-ND',
         url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/1085/5761229',
         note: 'Reads ratiometric CH₄ sensor voltage (VDD = 3.3 V ONLY via STEMMA QT).',
         warningBadge: 'VDD = 3.3 V ONLY',
@@ -386,8 +407,9 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
         name: 'TE 4.99 kΩ ±0.1% Precision Axial Resistor (YR1B4K99CC)',
         qty: 4,
         mpn: 'YR1B4K99CC',
+        dkpn: '1712-YR1B4K99CCCT-ND',
         url: 'https://www.digikey.com/en/products/detail/te-connectivity-passive-product/YR1B4K99CC/2390883',
-        note: 'Exact Qty ×4 required for the ratiometric 2:1 voltage divider.',
+        note: 'Exact Qty ×4 required (Cut Tape MOQ 1) for the ratiometric 2:1 voltage divider.',
         priceMin: 2.0,
         priceMax: 2.5,
       },
@@ -398,6 +420,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
         name: 'Vishay 100 nF 50 V X7R Through-Hole Ceramic Capacitor',
         qty: 2,
         mpn: 'K104K15X7RF53H5G',
+        dkpn: '56-K104K15X7RF53H5G-ND',
         url: 'https://www.digikey.com/en/products/detail/vishay-beyschlag-draloric-bc-components/K104K15X7RF53H5G/13279844',
         note: 'Exact Qty ×2 for CH₄ heater & ADC input decoupling.',
         priceMin: 1.6,
@@ -410,6 +433,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
         name: 'Fair-Rite 100 Ω Axial Through-Hole Ferrite Bead',
         qty: 1,
         mpn: '2773004111',
+        dkpn: '1934-2773004111-ND',
         url: 'https://www.digikey.com/en/products/detail/fair-rite-products-corp/2773004111/8599455',
         note: 'Filters high-frequency switching noise on the CH₄ sensor 5 V line.',
         priceMin: 0.4,
@@ -422,6 +446,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
         name: 'Mill-Max TO-5 4-Pin Gold Through-Hole Socket (for TGS2611-E00)',
         qty: 1,
         mpn: '917-47-104-41-005000',
+        dkpn: 'ED11271-ND',
         url: 'https://www.digikey.com/en/products/detail/mill-max-manufacturing-corp/917-47-104-41-005000/7364146',
         note: 'Lets you plug in the TGS2611-E00 without soldering directly to its delicate sensor pins.',
         priceMin: 3.0,
@@ -1161,34 +1186,22 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
   return items;
 }
 
-function inferDigiKeyManufacturer(item: CartLineItem): string {
-  const n = item.name.toLowerCase();
-  if (n.includes('adafruit')) return 'Adafruit Industries LLC';
-  if (n.includes('espressif') || n.includes('devkitc')) return 'Espressif Systems';
-  if (n.includes('panasonic')) return 'Panasonic Energy';
-  if (n.includes('dfrobot')) return 'DFRobot';
-  if (n.includes('yageo')) return 'YAGEO';
-  if (n.includes('sunon')) return 'Sunon Fans';
-  if (n.includes('littelfuse')) return 'Littelfuse Inc.';
-  if (n.includes('amphenol')) return 'Amphenol LTW';
-  if (n.includes('mg chemicals')) return 'MG Chemicals';
-  if (n.includes('yr1b4k99cc')) return 'TE Connectivity Passive Product';
-  if (n.includes('vishay')) return 'Vishay Beyschlag/Draloric/BC Components';
-  if (n.includes('fair-rite')) return 'Fair-Rite Products Corp.';
-  if (n.includes('mill-max')) return 'Mill-Max Manufacturing Corp.';
-  return '';
-}
-
 export function buildDigiKeyCartCsv(items: CartLineItem[]): string {
-  const dkItems = items.filter((it) => it.store === 'digikey' && it.mpn);
+  // DigiKey myLists & Cart Upload canonical 3-column format:
+  //   Col 1: Exact DigiKey Part Number (-ND, MOQ 1 / Cut Tape) — never ambiguous bare numeric MPNs
+  //   Col 2: Quantity (sole numeric column so DigiKey's auto-mapper never swaps columns)
+  //   Col 3: Short Customer Reference (no long Description text that auto-mapper misreads as part number)
+  const dkItems = items.filter((it) => it.store === 'digikey' && (it.dkpn || it.mpn));
   const rows = [
-    ['Quantity', 'Manufacturer Part Number', 'Manufacturer', 'Description'],
-    ...dkItems.map((it) => [
-      String(it.qty),
-      it.mpn!,
-      inferDigiKeyManufacturer(it),
-      it.name.replace(/,/g, ' '),
-    ]),
+    ['DigiKey Part Number', 'Quantity', 'Customer Reference'],
+    ...dkItems.map((it) => {
+      const refSlug = it.id.replace(/^dk_/, '').replace(/[^a-zA-Z0-9_-]/g, '');
+      return [
+        it.dkpn || it.mpn!,
+        String(it.qty),
+        `GAIA-Slot-${it.slot}-${refSlug}`,
+      ];
+    }),
   ];
-  return rows.map((r) => r.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n');
+  return rows.map((r) => r.join(',')).join('\r\n') + '\r\n';
 }
