@@ -30,6 +30,9 @@ export interface StoreCartMeta {
   tip: string;
 }
 
+export const MAINTAINER_AMAZON_REFERENCE_LIST_URL =
+  'https://www.amazon.com/hz/wishlist/ls/2106KLD4L7MFP?ref_=wl_share';
+
 export const STORE_CART_META: Record<StoreId, StoreCartMeta> = {
   digikey: {
     id: 'digikey',
@@ -43,9 +46,9 @@ export const STORE_CART_META: Record<StoreId, StoreCartMeta> = {
     id: 'pololu',
     cartNumber: 2,
     title: 'Cart 2 · Pololu (3 Power Boards)',
-    subtitle: 'Ordering direct from Pololu saves ~$55 compared to distributor markups.',
-    badge: '3 Small Boards · 1 Quick Checkout',
-    tip: 'All 3 boards include unsoldered header pins (~15 large through-hole solder joints total).',
+    subtitle: 'Verified Jan 2027 direct pricing ($75.85 for qty 1 each, pre-tax/shipping).',
+    badge: '3 Small Boards · Qty 1 Each',
+    tip: 'Order QTY ×1 of each board (all 3 include unsoldered header pins — ~15 large through-hole solder joints total).',
   },
   amazon: {
     id: 'amazon',
@@ -53,7 +56,7 @@ export const STORE_CART_META: Record<StoreId, StoreCartMeta> = {
     title: 'Cart 3 · Amazon (or Local Hardware Store)',
     subtitle: 'Enclosures, cables, servo, fasteners, SD card, chamber shell & power kit.',
     badge: 'Read the "Pick:" Chip Before Clicking Add to Cart',
-    tip: 'Every Amazon link below includes a bold "Pick:" spec chip so you grab the exact size, angle, and silicone-free version on the first try.',
+    tip: 'First-build heads-up: minimum Amazon pack sizes (screws, magnets, glands, foil tape, silica, wire) add ~$120–$200 upfront on Build #1 (enough spares for 3–10 future chambers), plus ~15–25% for shipping, tax & tariffs. Buying 8" PVC pipe and hardware locally saves $30–$60.',
   },
   specialty_ch4: {
     id: 'specialty_ch4',
@@ -180,10 +183,13 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       mpn: '6174',
       dkpn: '1528-6174-ND',
       url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/6174/25981346',
-      note: 'Factory hydrophobic PTFE membrane protects against >95% chamber humidity.',
-      priceMin: 14.95,
-      priceMax: 14.95,
-      backupLinks: [{ label: 'Adafruit Direct ↗', url: 'https://www.adafruit.com/product/6174' }],
+      note: 'Factory hydrophobic PTFE membrane protects against >95% chamber humidity. If backordered, PID 5665 (1528-5665-ND, no PTFE cap) is a drop-in bench/shakedown substitute.',
+      priceMin: 13.5,
+      priceMax: 13.5,
+      backupLinks: [
+        { label: 'SHT45 No-PTFE In-Stock (1528-5665-ND) ↗', url: 'https://www.digikey.com/en/products/detail/adafruit-industries-llc/5665/17831054' },
+        { label: 'Adafruit PID 6174 ↗', url: 'https://www.adafruit.com/product/6174' },
+      ],
     },
     {
       id: 'dk_bmp580',
@@ -382,8 +388,8 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       url: 'https://www.digikey.com/en/products/detail/mg-chemicals/419D-55ML/9657990',
       note: 'Brush onto Box 2 PCBs (mask jacks/SD/sensors). NEVER use silicone 422C! One bottle coats 5+ builds. Note: flammable liquid (ground-only US shipping — non-US builders: remove from DigiKey cart and buy silicone-free acrylic coat locally).',
       warningBadge: 'SILICONE-FREE ONLY',
-      priceMin: 13.5,
-      priceMax: 15.0,
+      priceMin: 24.66,
+      priceMax: 24.66,
     }
   );
 
@@ -460,7 +466,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
   }
 
   // =========================================================================
-  // CART 2: POLOLU (3 Power Boards — Direct Saves ~$55 vs Distributors)
+  // CART 2: POLOLU (3 Power Boards — Verified Jan 2027 Direct Prices)
   // =========================================================================
   items.push(
     {
@@ -472,8 +478,8 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       mpn: '2850',
       url: 'https://www.pololu.com/product/2850',
       note: 'Powers the ESP32, sensors, fan, and optional CH₄ heater cleanly from 12 V.',
-      priceMin: 11.95,
-      priceMax: 11.95,
+      priceMin: 25.95,
+      priceMax: 25.95,
     },
     {
       id: 'pololu_2809',
@@ -484,8 +490,8 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       mpn: '2809',
       url: 'https://www.pololu.com/product/2809',
       note: 'High-side solid-state switch cuts servo power to <10 µA between closures (zero mechanical relays).',
-      priceMin: 6.95,
-      priceMax: 6.95,
+      priceMin: 4.95,
+      priceMax: 4.95,
     },
     {
       id: 'pololu_4092',
@@ -496,8 +502,8 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       mpn: '4092',
       url: 'https://www.pololu.com/product/4092',
       note: 'Dedicated 6 V rail handles 2.5 A lid-lift torque spikes without browning out the MCU.',
-      priceMin: 17.95,
-      priceMax: 17.95,
+      priceMin: 44.95,
+      priceMax: 44.95,
     }
   );
 
@@ -686,7 +692,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       name: '316 Stainless Steel Worm-Gear Hose Clamp (9–10 in Max Range)',
       qty: 1,
       url: 'https://www.amazon.com/s?k=316+stainless+steel+hose+clamp+10+inch+range',
-      pickSpec: 'Pick: 316SS, 1/2" (12.7 mm) band width, max diameter ≥9 in (230+ mm) so it fits over 8.6" OD PVC pipe!',
+      pickSpec: 'Pick: 316SS, 1/2" (12.7 mm) band width, clamping range MUST cover 215–230 mm (8.5–9.0 in) — do NOT buy 10" duct clamps whose minimum is 251 mm (too loose for 8.6" OD PVC)!',
       priceMin: 6.0,
       priceMax: 9.0,
     },

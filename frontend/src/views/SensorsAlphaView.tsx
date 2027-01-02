@@ -37,6 +37,7 @@ import {
   buildDigiKeyCartCsv,
   buildShoppingCartItems,
   CartLineItem,
+  MAINTAINER_AMAZON_REFERENCE_LIST_URL,
   STORE_CART_META,
   StoreId,
 } from '../data/sensorsCartData';
@@ -992,6 +993,18 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                         <span>Download DigiKey Cart CSV</span>
                       </button>
                     )}
+                    {group.meta.id === 'amazon' && (
+                      <a
+                        href={MAINTAINER_AMAZON_REFERENCE_LIST_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-ed-secondary"
+                        style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                      >
+                        <span>Maintainer&apos;s Public Amazon List (W1 Ref)</span>
+                        <ExternalLink size={13} />
+                      </a>
+                    )}
                   </div>
                   <div className="store-cart-tip">
                     {group.meta.id === 'digikey' ? (
@@ -1007,6 +1020,18 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                         </a>{' '}
                         (Upload a File), and click <strong>Add to Cart</strong>. Every row uses an exact single-unit
                         DigiKey part number (<code>-ND</code>) so auto-matching works cleanly.
+                      </>
+                    ) : group.meta.id === 'amazon' ? (
+                      <>
+                        <strong>Browse-only US reference list above</strong> (from our Jan 2027 W1 Solar build — pick
+                        only items matching your toggles; do NOT blind-add Solar items on a Wall build).{' '}
+                        <strong>Before paying on Amazon, verify 5 things:</strong> (1) zero silicone on EPDM/wire/epoxy,
+                        (2) servo = 180° (not 270°/360°), (3) magnets = 4×2 mm, (4) IP65 box = solid white lid, (5)
+                        8&quot; PVC clamp tightens down to ≤215 mm.{' '}
+                        <em>
+                          First-build note: minimum pack sizes (screws, magnets, foil tape, silica, glands) add ~$120–$200
+                          upfront (spares for 3–10 future builds), plus ~15–25% for S&amp;H, tax &amp; tariffs.
+                        </em>
                       </>
                     ) : (
                       group.meta.tip
