@@ -735,7 +735,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                       <span className="choice-title">Adafruit Feather ESP32-S3</span>
                       <span className="choice-pill emerald">PRIMARY SOLAR</span>
                     </div>
-                    <div className="choice-price">$32.45 (PID 5477 + Terminal Wing 2926)</div>
+                    <div className="choice-price">$32.45 (PID 5323 + Terminal Wing 2926)</div>
                     <p className="choice-desc">
                       Native USB, &lt;2 mA sleep floor, built-in STEMMA QT port. Smallest solar panels &amp; longest battery autonomy.
                     </p>
