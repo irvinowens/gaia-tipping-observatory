@@ -11,6 +11,7 @@ export interface CartLineItem {
   unitLabel?: string;
   mpn?: string; // Exact Manufacturer Part Number
   dkpn?: string; // Exact DigiKey Part Number (-ND, MOQ 1 / Cut Tape) for 1-click CSV upload
+  asin?: string; // Verified US Amazon ASIN (B0...) for dynamic 1-click multi-item Cart URL
   url: string;
   pickSpec?: string; // Plain-English "Pick this exact option" guardrail for beginners
   note?: string;
@@ -36,7 +37,7 @@ export const STORE_CART_META: Record<StoreId, StoreCartMeta> = {
     title: 'Cart 1 · DigiKey (All Sensors & Precision Electronics)',
     subtitle: 'One single checkout replaces separate Adafruit, DFRobot, and Mouser orders.',
     badge: '1-Click CSV Import Supported',
-    tip: 'Tip: Click "Download DigiKey Cart CSV" below, then upload at digikey.com/en/mylists (Upload a File) and click "Add to Cart". Every row uses an exact single-unit / Cut-Tape DigiKey Part Number (-ND) so auto-matching works cleanly.',
+    tip: 'Tip: Click "Download DigiKey Cart CSV" above, upload it at digikey.com/en/mylists (Upload a File), and click "Add to Cart". Every row uses an exact single-unit DigiKey part number (-ND) so auto-matching works cleanly.',
   },
   pololu: {
     id: 'pololu',
@@ -298,7 +299,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       warningBadge: 'FAN ONLY',
       priceMin: 4.5,
       priceMax: 4.9,
-      backupLinks: [{ label: 'DFRobot Direct ↗', url: 'https://www.dfrobot.com/product-1567.html' }],
+      backupLinks: [{ label: 'DFRobot Direct ↗', url: 'https://www.dfrobot.com/product-1474.html' }],
     },
     {
       id: 'dk_res_220',
@@ -376,7 +377,7 @@ export function buildShoppingCartItems(cfg: CartConfig): CartLineItem[] {
       mpn: '419D-55ML',
       dkpn: '473-1388-ND',
       url: 'https://www.digikey.com/en/products/detail/mg-chemicals/419D-55ML/9657990',
-      note: 'Brush onto Box 2 PCBs (mask jacks/SD/sensors). NEVER use silicone 422C! One bottle coats 5+ builds.',
+      note: 'Brush onto Box 2 PCBs (mask jacks/SD/sensors). NEVER use silicone 422C! One bottle coats 5+ builds. Note: flammable liquid (ground-only US shipping — non-US builders: remove from DigiKey cart and buy silicone-free acrylic coat locally).',
       warningBadge: 'SILICONE-FREE ONLY',
       priceMin: 13.5,
       priceMax: 15.0,
@@ -1203,5 +1204,27 @@ export function buildDigiKeyCartCsv(items: CartLineItem[]): string {
       ];
     }),
   ];
-  return rows.map((r) => r.join(',')).join('\r\n') + '\r\n';
+  return (
+    rows.map((r) => r.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\r\n') +
+    '\r\n'
+  );
+}
+
+export function buildAmazonOneClickCartUrl(
+  items: CartLineItem[],
+  checkedMap: Record<string, boolean> = {}
+): { url: string | null; includedCount: number; skippedCount: number } {
+  const amzItems = items.filter((it) => it.store === 'amazon' && !checkedMap[it.id]);
+  const withAsin = amzItems.filter((it) => Boolean(it.asin));
+  if (withAsin.length === 0) {
+    return { url: null, includedCount: 0, skippedCount: amzItems.length };
+  }
+  const params = withAsin
+    .map((it, idx) => `ASIN.${idx + 1}=${encodeURIComponent(it.asin!)}&Quantity.${idx + 1}=${it.qty}`)
+    .join('&');
+  return {
+    url: `https://www.amazon.com/gp/aws/cart/add.html?${params}`,
+    includedCount: withAsin.length,
+    skippedCount: amzItems.length - withAsin.length,
+  };
 }

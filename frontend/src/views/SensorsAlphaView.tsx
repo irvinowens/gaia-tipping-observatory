@@ -993,7 +993,25 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                       </button>
                     )}
                   </div>
-                  <div className="store-cart-tip">{group.meta.tip}</div>
+                  <div className="store-cart-tip">
+                    {group.meta.id === 'digikey' ? (
+                      <>
+                        Tip: Click <strong>Download DigiKey Cart CSV</strong> above, upload it at{' '}
+                        <a
+                          href="https://www.digikey.com/en/mylists"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 600 }}
+                        >
+                          digikey.com/en/mylists ↗
+                        </a>{' '}
+                        (Upload a File), and click <strong>Add to Cart</strong>. Every row uses an exact single-unit
+                        DigiKey part number (<code>-ND</code>) so auto-matching works cleanly.
+                      </>
+                    ) : (
+                      group.meta.tip
+                    )}
+                  </div>
 
                   <div className="bom-list" role="list">
                     {group.items.map((item) => {
