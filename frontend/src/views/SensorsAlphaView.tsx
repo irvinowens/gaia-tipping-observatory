@@ -19,7 +19,6 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
-  ASSEMBLY_PHASES,
   BOM_ITEMS,
   BomItem,
   getPowerTiers,
@@ -34,6 +33,12 @@ import {
   WEATHER_LIMITS,
 } from '../data/sensorsAlphaData';
 import {
+  ASSEMBLY_VARIANTS,
+  AssemblyVariantId,
+  getStepsForVariant,
+  PartSubsystem,
+} from '../data/sensorsAssemblyManual';
+import {
   buildDigiKeyCartCsv,
   buildShoppingCartItems,
   CartLineItem,
@@ -47,6 +52,15 @@ interface SensorsAlphaViewProps {
 }
 
 const STORAGE_KEY = 'gaia_flux_bom_checked_v3';
+const HEATHKIT_STORAGE_KEY = 'gaia_flux_heathkit_v1';
+
+const SUBSYSTEM_DOT_COLOR: Record<PartSubsystem, string> = {
+  mech: '#102330',
+  power: '#b84a27',
+  sensors: '#1a6b54',
+  ch4: '#a8640b',
+  wetland: '#1e6288',
+};
 
 interface LightboxState {
   src: string;
@@ -79,6 +93,77 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
   const [copiedMd, setCopiedMd] = useState<boolean>(false);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const [zoomed2x, setZoomed2x] = useState<boolean>(false);
+
+  const activeVariant: AssemblyVariantId = useMemo(() => {
+    if (floatingKit) return 'wetland_float_ch4';
+    if (mode === 'co2_ch4_wetland') return 'soil_co2_ch4';
+    return 'soil_co2';
+  }, [mode, floatingKit]);
+
+  const selectManualVariant = (variant: AssemblyVariantId) => {
+    if (variant === 'soil_co2') {
+      setMode('co2_core');
+      setFloatingKit(false);
+    } else if (variant === 'soil_co2_ch4') {
+      setMode('co2_ch4_wetland');
+      setFloatingKit(false);
+    } else {
+      setMode('co2_ch4_wetland');
+      setFloatingKit(true);
+    }
+  };
+
+  const manualSteps = useMemo(() => getStepsForVariant(activeVariant), [activeVariant]);
+
+  const [heathkitMap, setHeathkitMap] = useState<Record<string, Record<string, boolean>>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = window.localStorage.getItem(HEATHKIT_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(HEATHKIT_STORAGE_KEY, JSON.stringify(heathkitMap));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [heathkitMap]);
+
+  const variantChecks = heathkitMap[activeVariant] || {};
+  const toggleHeathkitCheck = (checkId: string) => {
+    setHeathkitMap((prev) => ({
+      ...prev,
+      [activeVariant]: {
+        ...(prev[activeVariant] || {}),
+        [checkId]: !(prev[activeVariant] || {})[checkId],
+      },
+    }));
+  };
+  const resetVariantChecks = () => {
+    setHeathkitMap((prev) => ({ ...prev, [activeVariant]: {} }));
+  };
+
+  const totalHeathkitChecks = useMemo(
+    () => manualSteps.reduce((acc, st) => acc + st.heathkitChecks.length, 0),
+    [manualSteps]
+  );
+  const completedHeathkitChecks = useMemo(
+    () =>
+      manualSteps.reduce(
+        (acc, st) => acc + st.heathkitChecks.filter((c) => Boolean(variantChecks[c.id])).length,
+        0
+      ),
+    [manualSteps, variantChecks]
+  );
+  const verifiedStepCount = useMemo(
+    () =>
+      manualSteps.filter((st) => st.heathkitChecks.every((c) => Boolean(variantChecks[c.id]))).length,
+    [manualSteps, variantChecks]
+  );
 
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>(() => {
     if (typeof window === 'undefined') return {};
@@ -1222,84 +1307,243 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
         </div>
       </section>
 
-      {/* 3 ILLUSTRATED STEP-BY-STEP ASSEMBLY PHASES + TGS2611 SCHEMATIC */}
+      {/* INTERACTIVE IKEA + LEGO + HEATHKIT VISUAL ASSEMBLY MANUAL */}
       <section className="sensors-section" id="assembly-guide">
         <div className="ed-container">
-          <div className="section-kicker">ILLUSTRATED REV 2 BUILD WALKTHROUGH</div>
-          <h2 className="sensors-h2">Three-Phase Assembly &amp; 2-Box Outdoor Setup</h2>
+          <div className="section-kicker">IKEA · LEGO · HEATHKIT VISUAL ASSEMBLY MANUAL (REV 2.1)</div>
+          <h2 className="sensors-h2">Step-by-Step Illustrated Assembly &amp; Go/No-Go Bench Manual</h2>
           <p className="sensors-sub">
-            Tap any illustration to open the 1×/2× zoom viewer. All diagrams are paired with exact Rev 2
-            adversarial-audit specifications (hollow EPDM D-bulb, TB-1510 Star Ground, Pololu #2809 solid-state
-            switch, and Box 1 + Box 2 weatherproofing).
+            Switch between all three hardware variants below (synced live with your parts list above). Every step opens
+            with a LEGO-style parts tray, an exploded IKEA-style illustration (tap for 1×/2× zoom), visual{' '}
+            <strong>✕ DON&rsquo;T / ✓ DO</strong> error-prevention cues, and interactive Heathkit multimeter checkboxes
+            saved in your browser.
           </p>
 
-          <div className="phases-stack">
-            {ASSEMBLY_PHASES.map((phase) => (
-              <article key={phase.id} className="phase-card">
-                <div className="phase-plate-wrap">
+          {/* Sticky Manual Control Bar: 3-Variant Switcher + Progress + Quick-Jump Strip */}
+          <div className={`manual-control-bar ${completedHeathkitChecks === totalHeathkitChecks && totalHeathkitChecks > 0 ? 'all-verified' : ''}`}>
+            <div className="manual-variant-tabs" role="tablist" aria-label="Select chamber assembly variant">
+              {ASSEMBLY_VARIANTS.map((v) => {
+                const isSelected = activeVariant === v.id;
+                return (
                   <button
+                    key={v.id}
                     type="button"
-                    className="phase-plate-btn"
-                    onClick={() => {
-                      setZoomed2x(false);
-                      setLightbox({
-                        src: phase.imageSrc,
-                        alt: phase.imageAlt,
-                        title: phase.title,
-                        caption: phase.caption,
-                      });
-                    }}
-                    aria-label={`Zoom diagram: ${phase.title}`}
+                    role="tab"
+                    aria-selected={isSelected}
+                    className={`manual-variant-tab ${isSelected ? 'active' : ''}`}
+                    onClick={() => selectManualVariant(v.id)}
                   >
-                    <img src={phase.imageSrc} alt={phase.imageAlt} className="phase-plate-img" loading="lazy" />
-                    <span className="diagram-zoom-btn">
-                      <ZoomIn size={14} />
-                      <span>Zoom Diagram</span>
-                    </span>
+                    <span className="manual-variant-dot" style={{ background: v.dotColor }} />
+                    <span className="manual-variant-label">{v.label}</span>
                   </button>
-                  <div className="phase-caption">{phase.caption}</div>
-                </div>
+                );
+              })}
+            </div>
 
-                <div className="phase-content">
-                  <div className="phase-head">
-                    <span className="phase-kicker mono">{phase.phaseLabel}</span>
-                    <span className="choice-pill emerald">{phase.badge}</span>
-                  </div>
-                  <h3 className="phase-title">{phase.title}</h3>
-                  <ol className="phase-steps">
-                    {phase.steps.map((st, idx) => (
-                      <li key={idx}>{st}</li>
-                    ))}
-                  </ol>
-                </div>
-              </article>
-            ))}
+            <div className="manual-variant-summary">
+              {ASSEMBLY_VARIANTS.find((v) => v.id === activeVariant)?.summary}
+            </div>
+
+            <div className="manual-progress-row">
+              <div className="manual-progress-meta">
+                <span className="mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                  {completedHeathkitChecks === totalHeathkitChecks && totalHeathkitChecks > 0 ? (
+                    <span style={{ color: 'var(--ed-emerald)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <ShieldCheck size={15} /> BUILD VERIFIED — READY FOR BENCH SHAKEDOWN ✓
+                    </span>
+                  ) : (
+                    <>
+                      {completedHeathkitChecks} / {totalHeathkitChecks} Heathkit checks · {verifiedStepCount} /{' '}
+                      {manualSteps.length} steps verified
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="manual-reset-btn"
+                  onClick={resetVariantChecks}
+                  disabled={completedHeathkitChecks === 0}
+                >
+                  <RotateCcw size={13} /> Reset Checks
+                </button>
+              </div>
+              <div className="manual-progress-track" aria-hidden="true">
+                <div
+                  className="manual-progress-fill"
+                  style={{
+                    width: `${totalHeathkitChecks > 0 ? (completedHeathkitChecks / totalHeathkitChecks) * 100 : 0}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* IKEA Quick-Jump Step Pills */}
+            <div className="manual-jump-strip" aria-label="Jump to assembly step">
+              {manualSteps.map((step, idx) => {
+                const isStepDone = step.heathkitChecks.every((c) => Boolean(variantChecks[c.id]));
+                const numLabel = String(idx).padStart(2, '0');
+                return (
+                  <a
+                    key={step.id}
+                    href={`#manual-${step.id}`}
+                    className={`manual-jump-pill mono ${isStepDone ? 'done' : ''}`}
+                    title={`Step ${numLabel}: ${step.title}`}
+                  >
+                    {numLabel}
+                    {isStepDone ? ' ✓' : ''}
+                  </a>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Exact TGS2611-E00 2:1 Tapped Divider Schematic */}
-          <div className="integrity-box" style={{ marginTop: 26 }}>
-            <div className="integrity-title">
-              <ShieldCheck size={15} /> Optional CH₄ Module — Exact TGS2611-E00 2:1 Tapped Divider Schematic (Caps AIN0 ≤ 2.625 V &lt; 3.30 V VDD)
-            </div>
-            <p style={{ fontSize: 13.2, color: 'var(--ed-ink-secondary)', margin: '0 0 10px' }}>
-              Never wire Figaro&rsquo;s single 10 kΩ datasheet circuit into a 3.3 V ADS1115 (over-volts AIN0 to 4.17 V!).
-              Use this exact 4-resistor 2:1 tapped divider with dual single-ended ratiometric readout:
-            </p>
-            <pre
-              className="mono"
-              style={{
-                margin: 0,
-                padding: '14px 16px',
-                borderRadius: 8,
-                background: '#102330',
-                color: '#eef4fa',
-                fontSize: 11.5,
-                lineHeight: 1.5,
-                overflowX: 'auto',
-              }}
-            >
-              {TGS2611_ASCII_SCHEMATIC}
-            </pre>
+          {/* Sequential IKEA / LEGO / Heathkit Step Cards */}
+          <div className="manual-steps-stack">
+            {manualSteps.map((step, idx) => {
+              const numLabel = String(idx).padStart(2, '0');
+              const stepCheckedCount = step.heathkitChecks.filter((c) => Boolean(variantChecks[c.id])).length;
+              const isStepVerified = stepCheckedCount === step.heathkitChecks.length;
+
+              return (
+                <article
+                  key={step.id}
+                  id={`manual-${step.id}`}
+                  className={`manual-step-card ${isStepVerified ? 'step-verified' : ''}`}
+                >
+                  {/* Zone A — IKEA Step Header Band */}
+                  <div className="manual-step-head">
+                    <div className={`manual-step-num mono ${isStepVerified ? 'verified' : ''}`}>
+                      {isStepVerified ? <Check size={20} strokeWidth={2.8} /> : numLabel}
+                    </div>
+                    <div className="manual-step-head-text">
+                      <div className="manual-step-badges">
+                        <span className={`choice-pill ${step.variantTone}`}>{step.variantTag}</span>
+                        <span className="manual-step-time mono">{step.timeSkill}</span>
+                      </div>
+                      <h3 className="manual-step-title">{step.title}</h3>
+                    </div>
+                  </div>
+
+                  {/* Zone B — LEGO Color-Coded Parts Tray */}
+                  <div className="manual-parts-tray">
+                    <div className="manual-parts-kicker mono">PARTS FOR THIS STEP</div>
+                    <div className="manual-parts-chips">
+                      {step.partsTray.map((part, pIdx) => (
+                        <span key={pIdx} className="manual-part-chip">
+                          <span
+                            className="manual-part-dot"
+                            style={{ background: SUBSYSTEM_DOT_COLOR[part.subsystem] }}
+                          />
+                          <strong className="mono">{part.qty}</strong>
+                          <span>{part.label}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Zone C — Full-Width 16:9 IKEA/LEGO Illustration Plate (Click to 1x/2x Zoom) */}
+                  <div className="manual-plate-wrap">
+                    <button
+                      type="button"
+                      className="manual-plate-btn"
+                      onClick={() => {
+                        setZoomed2x(false);
+                        setLightbox({
+                          src: step.imageSrc,
+                          alt: step.imageAlt,
+                          title: `Step ${numLabel} — ${step.title}`,
+                          caption: step.caption,
+                        });
+                      }}
+                      aria-label={`Zoom illustration: Step ${numLabel} ${step.title}`}
+                    >
+                      <img src={step.imageSrc} alt={step.imageAlt} className="manual-plate-img" loading="lazy" />
+                      <span className="diagram-zoom-btn">
+                        <ZoomIn size={14} />
+                        <span>Zoom 1× / 2×</span>
+                      </span>
+                    </button>
+                    <div className="manual-plate-caption">{step.caption}</div>
+                  </div>
+
+                  {/* Zone D — Side-by-Side DON'T / DO Error-Prevention Strip */}
+                  <div className="manual-cue-grid">
+                    <div className="manual-cue-box cue-dont">
+                      <div className="manual-cue-head mono">✕ DON&rsquo;T — COMMON MISTAKE</div>
+                      <p>{step.dontCue}</p>
+                    </div>
+                    <div className="manual-cue-box cue-do">
+                      <div className="manual-cue-head mono">✓ DO — VERIFIED REV 2.1 METHOD</div>
+                      <p>{step.doCue}</p>
+                    </div>
+                  </div>
+
+                  {/* Zone E — Bite-Sized Micro-Actions + Heathkit Go/No-Go Checkboxes */}
+                  <div className="manual-body-grid">
+                    <div className="manual-actions-col">
+                      <div className="manual-sub-kicker mono">STEP-BY-STEP ACTIONS</div>
+                      <ol className="manual-actions-list">
+                        {step.actions.map((act, aIdx) => (
+                          <li key={aIdx}>{act}</li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    <div className={`heathkit-box ${isStepVerified ? 'passed' : ''}`}>
+                      <div className="heathkit-head">
+                        <span className="mono heathkit-kicker">HEATHKIT GO / NO-GO GATE</span>
+                        <span className={`mono heathkit-counter ${isStepVerified ? 'passed' : ''}`}>
+                          {isStepVerified ? 'STEP PASSED ✓' : `${stepCheckedCount} / ${step.heathkitChecks.length}`}
+                        </span>
+                      </div>
+                      <div className="heathkit-list">
+                        {step.heathkitChecks.map((chk) => {
+                          const isChecked = Boolean(variantChecks[chk.id]);
+                          return (
+                            <label key={chk.id} className={`heathkit-row ${isChecked ? 'checked' : ''}`}>
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleHeathkitCheck(chk.id)}
+                                className="heathkit-native-cb"
+                              />
+                              <span className="heathkit-box-icon" aria-hidden="true">
+                                {isChecked && <Check size={14} strokeWidth={3} />}
+                              </span>
+                              <span className="heathkit-text">{chk.text}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Docked Exact TGS2611-E00 2:1 Tapped Divider Schematic (CH4 variants only) */}
+                  {step.includeTgsSchematic && (
+                    <div className="integrity-box" style={{ marginTop: 18 }}>
+                      <div className="integrity-title">
+                        <ShieldCheck size={15} /> Exact TGS2611-E00 2:1 Tapped Divider Schematic (Caps AIN0 ≤ 2.625 V &lt; 3.30 V VDD)
+                      </div>
+                      <pre
+                        className="mono"
+                        style={{
+                          margin: '8px 0 0',
+                          padding: '14px 16px',
+                          borderRadius: 8,
+                          background: '#102330',
+                          color: '#eef4fa',
+                          fontSize: 11.5,
+                          lineHeight: 1.5,
+                          overflowX: 'auto',
+                        }}
+                      >
+                        {TGS2611_ASCII_SCHEMATIC}
+                      </pre>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
