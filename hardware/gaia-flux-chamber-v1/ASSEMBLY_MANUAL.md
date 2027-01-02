@@ -1,4 +1,4 @@
-# GAIA Open Flux Chamber v1 (Rev 2.1) — Illustrated IKEA · LEGO · Heathkit Assembly Manual
+# GAIA Open Flux Chamber v1 (Rev 2.1) — Illustrated Step-by-Step Assembly Manual
 
 > **Visual-First, Zero-Mistake Build Guide** covering all three hardware variants:
 > - **`[ALL]`** Shared Core Steps (**Soil CO₂ Core** · **Soil CO₂ + CH₄** · **Wetland Floating CO₂ + CH₄**)
@@ -6,7 +6,7 @@
 > - **`[+CH₄]`** Methane Add-On (**Soil CO₂ + CH₄** & **Wetland Floating CO₂ + CH₄**)
 > - **`[WETLAND]`** Floating Wetland Raft & Zero-Load Mooring (**Wetland Floating CO₂ + CH₄** only)
 
-Each step follows the **IKEA BILLY** (visual-first exploded plates + ❌ DON'T / ✅ DO cues), **LEGO** (parts-for-this-step tray), and **Heathkit** (mandatory Go/No-Go multimeter & mechanical checkboxes) methodology.
+Each step pairs a visual-first exploded plate with explicit ❌ DON'T / ✅ DO error-prevention cues, a color-coded parts tray, numbered actions, and a mandatory Bench Go/No-Go verification checklist.
 
 ---
 
@@ -26,7 +26,7 @@ Each step follows the **IKEA BILLY** (visual-first exploded plates + ❌ DON'T /
 3. Wearing work gloves, cut `~31 in (780 mm)` of `1/2"` stainless hose-clamp strap for `US_8IN_SCH40` (`~760 mm` SDR-35; `~725 mm` EU DN200) and attach one worm fastener.
 4. Confirm the `DS3218MG` servo label says **`180°`** (never `270°`/`360°`), your 316SS kit includes blue nylon-insert locknuts, and Solar Box 1 is `≥280×190×130 mm` (compact CO₂-only solar kit) or `≥300×300×150 mm` (full solar / CH₄ / wetland kit).
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] Magnet measures `4×2 mm` (drops cleanly into `lid_magnet_ear` recess)
 - [ ] EPDM sheet is flat `3 mm` + hollow `6–8 mm` D-bulb seal confirmed **ZERO silicone**
 - [ ] Servo label says **`180°`**, clamp strap cut to `~31" (780 mm)`, Box 1 fits battery + solar controller
@@ -49,7 +49,7 @@ Each step follows the **IKEA BILLY** (visual-first exploded plates + ❌ DON'T /
 3. Measure `collar_height_cm` from soil surface to the **BARE PVC TOP RIM** at N/E/S/W and record the average **BEFORE** fitting `collar_ring`.
 4. Press the flat `3×6 mm` EPDM strip into `collar_ring`'s inner groove (butt-joint, zero overlap), drop `collar_ring` onto the pipe until it stops at the internal `28 mm` lip, and tighten the `1/2"` stainless strap in the **recessed middle strap channel on `collar_ring`** snug + `1/4` turn.
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] Recorded 4-point average `collar_height_cm` to the **BARE collar top rim** (insert `≥ 24 h` prior)
 - [ ] Flat `3 mm` EPDM strip seated cleanly in `collar_ring` inner groove (zero rolling or gaps)
 - [ ] `1/2"` SS clamp sits inside the recessed middle channel, screwdriver-snug + `1/4` turn
@@ -72,7 +72,7 @@ Each step follows the **IKEA BILLY** (visual-first exploded plates + ❌ DON'T /
 3. Slide the `6×80 mm` shaft from the **non-servo side (`−Y`)** through the cheek, `lid_hinge_arm`, center cheek, and `oldham_crank_disk` — keep the **servo-side (`+Y`)** end flush with the Oldham hub so any extra length sticks out the non-servo side away from the servo! Lock with M3 set-screws and hand-sweep `0°→110°` smoothly.
 4. Bolt the `180° DS3218MG` servo onto the servo-side (`+Y`) plate. Center it to `0°` closed using a servo tester (`900 µs`) — **OR wait until Step 8 (`TEST_CLOSE`)** to press the metal 25-tooth (`25T`) servo arm with its M4 drive pin onto the shaft so you never strip the gears. Adjust reed switch height until your multimeter switches from `BEEP` (closed) to **no beep / `"OL"`** (open) with a `2.0 mm` shim under the front rim.
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] Dome fully wrapped in `3 mm` foam + `3M 425/3340` aluminum foil (zero silicone)
 - [ ] Hand-sweep `0°→110°` smooth; `6×80 mm` shaft servo-side end sits flush at Oldham hub
 - [ ] Multimeter continuity: `CLOSED (BEEP)` at `0 mm`; trips **`OPEN (no beep / "OL")`** with `2.0 mm` shim under front rim
@@ -96,7 +96,7 @@ Each step follows the **IKEA BILLY** (visual-first exploded plates + ❌ DON'T /
 3. Mount the Sunon `5 V` `30×10 mm` fan onto `fan_diffuser` via EPDM grommets so airflow swirls gently along the curved dome wall (never down at the soil!).
 4. Mount `SCD-41` (on EPDM grommets), `SHT45` (Adafruit `#6174` PTFE or `#5665` bench alt — never peel the white PTFE film!), and `BMP580` (port sideways/down) inside the dome; snap `100 mm` STEMMA QT jumpers and pass the `200 mm` Adafruit `#4401` lead + fan wires out the hinge-side `PG7` gland.
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] Xu baffle uses `400–600 µm` perimeter screen + smooth drainable PTFE tube (zero U-loop)
 - [ ] Fan diffuser aims tangentially along dome wall; `SCD-41` & fan sit on EPDM grommets
 - [ ] `SHT45` white PTFE membrane intact (`Adafruit #6174`) and `BMP580` port oriented sideways/down
@@ -120,7 +120,7 @@ Each step follows the **IKEA BILLY** (visual-first exploded plates + ❌ DON'T /
 4. Wire Rail B & I/O: `+12 V` → `Pololu #2809 VIN` → `#2809 VOUT` → `#4092 VIN` → `#4092 VOUT` (`6.00 V`) → servo Red (`+`). Solder external **`100 kΩ` pull-down** from `#2809 CTRL` to Star GND (**leave `ON/OFF` pin unconnected!**), wire `CTRL → Feather D5 (GPIO 5)`, `SERVO_PWM` (via `220 Ω`) `→ Feather A0 (GPIO 18)`, `DFR0457` (small `5 V` fan ONLY) `→ Feather D9 (GPIO 9)`, and **Reed Switch `→ Feather A4 (GPIO 14)` + Star GND**.
 5. Mask all screw terminals, Feather sockets, USB-C, SD slot, and STEMMA QT jacks with silicone-free blue painter's/Kapton tape. Brush a thin coat of `MG 419D` acrylic onto bare Box 2 power/Wing solder joints, peel tape while tacky, and **cure 24 h away from gas sensors**.
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] `TB-1510` Star Ground holds ONLY black wires (`1` crimped ferrule per screw; all pass tug-test)
 - [ ] `Wago 221-412` (`5V RUN`) feeds Feather Wing **`USB`** terminal (verified NOT `BAT` or `3V`)
 - [ ] External `100 kΩ` pull-down on `#2809 CTRL` (`ON/OFF` unconnected) + Reed Switch wired to `Feather A4` & Star GND
@@ -128,10 +128,10 @@ Each step follows the **IKEA BILLY** (visual-first exploded plates + ❌ DON'T /
 
 ---
 
-## Step 05 `[ALL]` — Heathkit Multimeter Stop-Gate, Feather MCU, MicroSD & STEMMA QT
+## Step 05 `[ALL]` — Multimeter Stop-Gate, Feather MCU, MicroSD & STEMMA QT
 *Time: ~20 min · Tools: Digital Multimeter (Mandatory BEFORE Plugging In Feather!)*
 
-![Plate 5 — Heathkit Multimeter Stop-Gate, Feather MCU, MicroSD & STEMMA QT](docs/images/manual/step5_heathkit_multimeter_mcu.jpg)
+![Plate 5 — Multimeter Stop-Gate, Feather MCU, MicroSD & STEMMA QT](docs/images/manual/step5_bench_multimeter_mcu.jpg)
 
 **Parts for This Step:** `1×` `Feather ESP32-S3 (Adafruit #5323)` · `1×` `MicroSD #4682` + `32 GB` High Endurance SD (`FAT32`) · `1×` `DS3231` + `CR1220` (`+` UP) · `4×` STEMMA QT cables (`#4210`/`#4401`) · `1×` `20 g` orange silica + spare `220 Ω` test resistor
 
@@ -144,7 +144,7 @@ Each step follows the **IKEA BILLY** (visual-first exploded plates + ❌ DON'T /
 3. Remove `12 V` power. Seat `Feather #5323` into `Terminal Wing #2926`. Wire `MicroSD #4682` strictly to **`3V`** (NEVER `5V`!), Star GND, and native SPI (`CS=D10(10), SCK=SCK(36), MOSI=MO(35), MISO=MI(37)`). Insert a **`FAT32`-formatted** `32 GB` High Endurance microSD card.
 4. Install the `CR1220` coin cell (**`+` side UP!**) into `DS3231` inside Box 2, snap the STEMMA QT chain (`Feather → DS3231 → dome SCD-41 → SHT45 → BMP580`), and drop a `20 g` orange silica gel pack inside Box 2.
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] **NO MCU YET:** Rail A (`#2850`) verified `4.90–5.10 V` DC
 - [ ] **NO MCU YET:** Rail B (`#4092`) verified `0.00 V` (`CTRL` open) & `5.85–6.15 V` (`CTRL` HIGH)
 - [ ] `Wago 221-412` lever **OPEN** reads `0.00 V` at Feather Wing `USB` terminal before USB-C
@@ -179,7 +179,7 @@ Rail A +5.00 V ─► [FB1: 100 Ω Ferrite] ─┬─ [C1: 100 nF X7R] ─► St
 3. Power Rail A (`5.00 V`) for 2 minutes with `ADS1115` **STILL UNPLUGGED**. Probe Heater (`Pin 4–1`) = `4.90–5.10 V`, `AIN1` = `2.50 V ± 0.05 V`, and `AIN0 ≤ 2.50 V` (typically `0.10–1.50 V` in clean air).
 4. Power OFF, snap `ADS1115` (`Adafruit #1085`, default I²C address `0x48` out of the box — no jumper needed!, `VDD = 3.3 V` via STEMMA QT) into Box 2, connect `AIN0`/`AIN1`/`GND`, and mount the `TGS2611-E00` socket inside the baffled 316SS mesh apex pocket `≥ 80 mm` downstream of `SHT45`.
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] Verified genuine `TGS2611-E00` and ohmmeter confirmed Pins `1↔4 ≈ 59 Ω`, Pins `2↔3 > 30 kΩ`
 - [ ] **`ADS1115` UNPLUGGED:** Multimeter verified `AIN1 = 2.45–2.55 V` and `AIN0 ≤ 2.50 V`
 - [ ] `TGS2611-E00` mounted in baffled 316SS apex pocket `≥ 80 mm` downstream of `SHT45` (zero silicone)
@@ -202,7 +202,7 @@ Rail A +5.00 V ─► [FB1: 100 Ω Ferrite] ─┬─ [C1: 100 nF X7R] ─► St
 3. Hang the `600–800 g` 316SS bottom ballast ring `150 mm` below the float via `4×` M6 rods/shackles. Float-test in a tub and read `collar_height_cm` off the internal `1 cm` waterline ticks.
 4. Moor via TWO opposite M6 float lugs using either **(A)** 2 vertical PVC/fiberglass sliding guide poles (best in shallow marshes `< 1.5 m`) **OR (B)** a Y-shaped UV-polyester/Dyneema anchor rope `3× to 5×` longer than the water depth. Clip foam floats along the `16 AWG` power cord with `20–30%` loose S-loop slack to dry-shore Box 1.
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] Tub float-test passes upright (`< 2°` heel with lid open `110°`) & waterline `collar_height_cm` recorded
 - [ ] Battery & solar panel confirmed strictly on dry upland shore above peak flood stage
 - [ ] Guide poles or Y-bridle anchor rope carries 100% of tension; `16 AWG` umbilical has `20–30%` slack S-loops
@@ -226,7 +226,7 @@ Rail A +5.00 V ─► [FB1: 100 Ω Ferrite] ─┬─ [C1: 100 nF X7R] ─► St
 4. **STEP 3 — LOAD LAST:** Wire controller `LOAD (−)/(+)` via the `3 A` ATC fuse through the `16 AWG` umbilical to Box 2 `12 V IN`. *(Wall-brick bench mode skips Steps 1–2: plug a UL `12 V 3 A` brick straight into the `3 A` fused Box 2 input.)*
 5. **FINAL FIRMWARE & USB-C CHECK:** With Wago `5V RUN` lever **OPEN**, plug USB-C into Feather `#5323`. Flash firmware via PlatformIO (`firmware/`) or open `web/index.html` in Chrome/Edge (`115200` baud Serial Console). Run `STATUS` (all sensors `= 1`), `SET_TIME`, `TEST_CLOSE` *(if you waited to press the metal `25T` servo arm on at `0°` closed, fit it now!)*, `TEST_OPEN`, and `FANTEST`. Unplug USB-C, flip Wago `5V RUN` **CLOSED**, and seal Box 2!
 
-**Heathkit Go/No-Go Gate:**
+**Bench Go/No-Go Gate:**
 - [ ] All Box 1 & Box 2 cables enter from the **BOTTOM** with `≥ 5 cm` U-shaped drip loops + `M12` breather
 - [ ] Commissioned in strict `1-Battery (10 A) → 2-PV → 3-Load (3 A)` order; Box 2 `12 V IN` reads `12.2–14.4 V`
 - [ ] Firmware flashed & USB-C `STATUS` (Wago **OPEN**) confirms `scd41=1 sht45=1 baro=1 ds3231=1 sd=1` (+ `ads1115=1` if CH₄) & smooth lid cycle

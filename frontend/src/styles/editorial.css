@@ -3358,7 +3358,7 @@
 
 
 /* ==========================================================================
-   IKEA · LEGO · HEATHKIT INTERACTIVE ASSEMBLY MANUAL
+   ILLUSTRATED INTERACTIVE ASSEMBLY MANUAL
    ========================================================================== */
 .manual-control-bar {
   background: var(--ed-surface);
@@ -3725,19 +3725,19 @@
   color: var(--ed-ink-secondary);
 }
 
-.heathkit-box {
+.bench-check-box {
   background: var(--ed-surface-alt);
   border: 1px solid var(--ed-border-strong);
   border-radius: 10px;
   padding: 14px 16px;
 }
 
-.heathkit-box.passed {
+.bench-check-box.passed {
   background: var(--ed-emerald-soft);
   border-color: rgba(26, 107, 84, 0.45);
 }
 
-.heathkit-head {
+.bench-check-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3745,14 +3745,14 @@
   margin-bottom: 10px;
 }
 
-.heathkit-kicker {
+.bench-check-kicker {
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--ed-ink);
 }
 
-.heathkit-counter {
+.bench-check-counter {
   font-size: 11px;
   font-weight: 700;
   padding: 2px 8px;
@@ -3762,19 +3762,19 @@
   color: var(--ed-ink-secondary);
 }
 
-.heathkit-counter.passed {
+.bench-check-counter.passed {
   background: var(--ed-emerald);
   border-color: var(--ed-emerald);
   color: #ffffff;
 }
 
-.heathkit-list {
+.bench-check-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.heathkit-row {
+.bench-check-row {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -3787,23 +3787,23 @@
   transition: all 0.14s ease;
 }
 
-.heathkit-row:hover {
+.bench-check-row:hover {
   border-color: var(--ed-ink-muted);
 }
 
-.heathkit-row.checked {
+.bench-check-row.checked {
   background: #ffffff;
   border-color: rgba(26, 107, 84, 0.4);
 }
 
-.heathkit-native-cb {
+.bench-check-native-cb {
   position: absolute;
   opacity: 0;
   width: 1px;
   height: 1px;
 }
 
-.heathkit-box-icon {
+.bench-check-box-icon {
   width: 20px;
   height: 20px;
   margin-top: 1px;
@@ -3817,18 +3817,18 @@
   color: #ffffff;
 }
 
-.heathkit-row.checked .heathkit-box-icon {
+.bench-check-row.checked .bench-check-box-icon {
   background: var(--ed-emerald);
   border-color: var(--ed-emerald);
 }
 
-.heathkit-text {
+.bench-check-text {
   font-size: 13px;
   line-height: 1.45;
   color: var(--ed-ink);
 }
 
-.heathkit-row.checked .heathkit-text {
+.bench-check-row.checked .bench-check-text {
   color: var(--ed-emerald);
   font-weight: 500;
 }

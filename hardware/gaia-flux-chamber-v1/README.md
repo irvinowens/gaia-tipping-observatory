@@ -2,7 +2,7 @@
 
 **An open-source, ~\$336–\$351 CO₂ core (~\$385–\$400 CO₂+CH₄, verified Jan 2027 single-unit street price pre-tax/shipping, including dual-rail Pololu power, 2nd IP65 electronics pod, cables & conformal coat — see [`DESIGN_AND_BOM.md`](DESIGN_AND_BOM.md) for Build #1 pack-size & S&H notes) automated closed accumulation flux chamber designed as a low-cost, high-spatial-replication complement to \$15,000–\$30,000 commercial laser analyzers—built for soil carbon scientists, wetland/permafrost field teams, regenerative agriculture researchers, and citizen ecologists.**
 
-> **Quick Links:** [**Illustrated Step-by-Step Assembly Manual (IKEA · LEGO · Heathkit Style, All 3 Variants)**](ASSEMBLY_MANUAL.md) · [**Verified BOM, Pinout & Solar Kits**](DESIGN_AND_BOM.md) · [**Parametric CAD (`flux_chamber_lid.scad`)**](enclosure/flux_chamber_lid.scad)
+> **Quick Links:** [**Illustrated Step-by-Step Assembly Manual (All 3 Variants)**](ASSEMBLY_MANUAL.md) · [**Verified BOM, Pinout & Solar Kits**](DESIGN_AND_BOM.md) · [**Parametric CAD (`flux_chamber_lid.scad`)**](enclosure/flux_chamber_lid.scad)
 
 > [!CAUTION]
 > **MANDATORY ALPHA PRE-BENCH & LIFE-SAFETY NOTICE**

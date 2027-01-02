@@ -52,7 +52,7 @@ interface SensorsAlphaViewProps {
 }
 
 const STORAGE_KEY = 'gaia_flux_bom_checked_v3';
-const HEATHKIT_STORAGE_KEY = 'gaia_flux_heathkit_v1';
+const BENCH_CHECK_STORAGE_KEY = 'gaia_flux_bench_checks_v1';
 
 const SUBSYSTEM_DOT_COLOR: Record<PartSubsystem, string> = {
   mech: '#102330',
@@ -115,10 +115,10 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
 
   const manualSteps = useMemo(() => getStepsForVariant(activeVariant), [activeVariant]);
 
-  const [heathkitMap, setHeathkitMap] = useState<Record<string, Record<string, boolean>>>(() => {
+  const [benchCheckMap, setBenchCheckMap] = useState<Record<string, Record<string, boolean>>>(() => {
     if (typeof window === 'undefined') return {};
     try {
-      const raw = window.localStorage.getItem(HEATHKIT_STORAGE_KEY);
+      const raw = window.localStorage.getItem(BENCH_CHECK_STORAGE_KEY);
       return raw ? JSON.parse(raw) : {};
     } catch {
       return {};
@@ -127,15 +127,15 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(HEATHKIT_STORAGE_KEY, JSON.stringify(heathkitMap));
+      window.localStorage.setItem(BENCH_CHECK_STORAGE_KEY, JSON.stringify(benchCheckMap));
     } catch {
       // Ignore storage errors
     }
-  }, [heathkitMap]);
+  }, [benchCheckMap]);
 
-  const variantChecks = heathkitMap[activeVariant] || {};
-  const toggleHeathkitCheck = (checkId: string) => {
-    setHeathkitMap((prev) => ({
+  const variantChecks = benchCheckMap[activeVariant] || {};
+  const toggleBenchCheck = (checkId: string) => {
+    setBenchCheckMap((prev) => ({
       ...prev,
       [activeVariant]: {
         ...(prev[activeVariant] || {}),
@@ -144,24 +144,24 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
     }));
   };
   const resetVariantChecks = () => {
-    setHeathkitMap((prev) => ({ ...prev, [activeVariant]: {} }));
+    setBenchCheckMap((prev) => ({ ...prev, [activeVariant]: {} }));
   };
 
-  const totalHeathkitChecks = useMemo(
-    () => manualSteps.reduce((acc, st) => acc + st.heathkitChecks.length, 0),
+  const totalBenchChecks = useMemo(
+    () => manualSteps.reduce((acc, st) => acc + st.benchChecks.length, 0),
     [manualSteps]
   );
-  const completedHeathkitChecks = useMemo(
+  const completedBenchChecks = useMemo(
     () =>
       manualSteps.reduce(
-        (acc, st) => acc + st.heathkitChecks.filter((c) => Boolean(variantChecks[c.id])).length,
+        (acc, st) => acc + st.benchChecks.filter((c) => Boolean(variantChecks[c.id])).length,
         0
       ),
     [manualSteps, variantChecks]
   );
   const verifiedStepCount = useMemo(
     () =>
-      manualSteps.filter((st) => st.heathkitChecks.every((c) => Boolean(variantChecks[c.id]))).length,
+      manualSteps.filter((st) => st.benchChecks.every((c) => Boolean(variantChecks[c.id]))).length,
     [manualSteps, variantChecks]
   );
 
@@ -1307,20 +1307,20 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
         </div>
       </section>
 
-      {/* INTERACTIVE IKEA + LEGO + HEATHKIT VISUAL ASSEMBLY MANUAL */}
+      {/* INTERACTIVE ILLUSTRATED VISUAL ASSEMBLY MANUAL */}
       <section className="sensors-section" id="assembly-guide">
         <div className="ed-container">
-          <div className="section-kicker">IKEA · LEGO · HEATHKIT VISUAL ASSEMBLY MANUAL (REV 2.1)</div>
+          <div className="section-kicker">ILLUSTRATED STEP-BY-STEP ASSEMBLY MANUAL (REV 2.1)</div>
           <h2 className="sensors-h2">Step-by-Step Illustrated Assembly &amp; Go/No-Go Bench Manual</h2>
           <p className="sensors-sub">
             Switch between all three hardware variants below (synced live with your parts list above). Every step opens
-            with a LEGO-style parts tray, an exploded IKEA-style illustration (tap for 1×/2× zoom), visual{' '}
-            <strong>✕ DON&rsquo;T / ✓ DO</strong> error-prevention cues, and interactive Heathkit multimeter checkboxes
+            with a color-coded parts tray, an exploded technical illustration (tap for 1×/2× zoom), visual{' '}
+            <strong>✕ DON&rsquo;T / ✓ DO</strong> error-prevention cues, and interactive multimeter & bench verification checkboxes
             saved in your browser.
           </p>
 
           {/* Sticky Manual Control Bar: 3-Variant Switcher + Progress + Quick-Jump Strip */}
-          <div className={`manual-control-bar ${completedHeathkitChecks === totalHeathkitChecks && totalHeathkitChecks > 0 ? 'all-verified' : ''}`}>
+          <div className={`manual-control-bar ${completedBenchChecks === totalBenchChecks && totalBenchChecks > 0 ? 'all-verified' : ''}`}>
             <div className="manual-variant-tabs" role="tablist" aria-label="Select chamber assembly variant">
               {ASSEMBLY_VARIANTS.map((v) => {
                 const isSelected = activeVariant === v.id;
@@ -1347,13 +1347,13 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
             <div className="manual-progress-row">
               <div className="manual-progress-meta">
                 <span className="mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
-                  {completedHeathkitChecks === totalHeathkitChecks && totalHeathkitChecks > 0 ? (
+                  {completedBenchChecks === totalBenchChecks && totalBenchChecks > 0 ? (
                     <span style={{ color: 'var(--ed-emerald)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       <ShieldCheck size={15} /> BUILD VERIFIED — READY FOR BENCH SHAKEDOWN ✓
                     </span>
                   ) : (
                     <>
-                      {completedHeathkitChecks} / {totalHeathkitChecks} Heathkit checks · {verifiedStepCount} /{' '}
+                      {completedBenchChecks} / {totalBenchChecks} bench checks · {verifiedStepCount} /{' '}
                       {manualSteps.length} steps verified
                     </>
                   )}
@@ -1362,7 +1362,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                   type="button"
                   className="manual-reset-btn"
                   onClick={resetVariantChecks}
-                  disabled={completedHeathkitChecks === 0}
+                  disabled={completedBenchChecks === 0}
                 >
                   <RotateCcw size={13} /> Reset Checks
                 </button>
@@ -1371,16 +1371,16 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                 <div
                   className="manual-progress-fill"
                   style={{
-                    width: `${totalHeathkitChecks > 0 ? (completedHeathkitChecks / totalHeathkitChecks) * 100 : 0}%`,
+                    width: `${totalBenchChecks > 0 ? (completedBenchChecks / totalBenchChecks) * 100 : 0}%`,
                   }}
                 />
               </div>
             </div>
 
-            {/* IKEA Quick-Jump Step Pills */}
+            {/* Quick-Jump Step Pills */}
             <div className="manual-jump-strip" aria-label="Jump to assembly step">
               {manualSteps.map((step, idx) => {
-                const isStepDone = step.heathkitChecks.every((c) => Boolean(variantChecks[c.id]));
+                const isStepDone = step.benchChecks.every((c) => Boolean(variantChecks[c.id]));
                 const numLabel = String(idx).padStart(2, '0');
                 return (
                   <a
@@ -1397,12 +1397,12 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
             </div>
           </div>
 
-          {/* Sequential IKEA / LEGO / Heathkit Step Cards */}
+          {/* Sequential Visual Step Cards */}
           <div className="manual-steps-stack">
             {manualSteps.map((step, idx) => {
               const numLabel = String(idx).padStart(2, '0');
-              const stepCheckedCount = step.heathkitChecks.filter((c) => Boolean(variantChecks[c.id])).length;
-              const isStepVerified = stepCheckedCount === step.heathkitChecks.length;
+              const stepCheckedCount = step.benchChecks.filter((c) => Boolean(variantChecks[c.id])).length;
+              const isStepVerified = stepCheckedCount === step.benchChecks.length;
 
               return (
                 <article
@@ -1410,7 +1410,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                   id={`manual-${step.id}`}
                   className={`manual-step-card ${isStepVerified ? 'step-verified' : ''}`}
                 >
-                  {/* Zone A — IKEA Step Header Band */}
+                  {/* Zone A — Step Header Band */}
                   <div className="manual-step-head">
                     <div className={`manual-step-num mono ${isStepVerified ? 'verified' : ''}`}>
                       {isStepVerified ? <Check size={20} strokeWidth={2.8} /> : numLabel}
@@ -1424,7 +1424,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                     </div>
                   </div>
 
-                  {/* Zone B — LEGO Color-Coded Parts Tray */}
+                  {/* Zone B — Color-Coded Parts Tray */}
                   <div className="manual-parts-tray">
                     <div className="manual-parts-kicker mono">PARTS FOR THIS STEP</div>
                     <div className="manual-parts-chips">
@@ -1441,7 +1441,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                     </div>
                   </div>
 
-                  {/* Zone C — Full-Width 16:9 IKEA/LEGO Illustration Plate (Click to 1x/2x Zoom) */}
+                  {/* Zone C — Full-Width 16:9 Technical Illustration Plate (Click to 1x/2x Zoom) */}
                   <div className="manual-plate-wrap">
                     <button
                       type="button"
@@ -1478,7 +1478,7 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                     </div>
                   </div>
 
-                  {/* Zone E — Bite-Sized Micro-Actions + Heathkit Go/No-Go Checkboxes */}
+                  {/* Zone E — Bite-Sized Micro-Actions + Bench Go/No-Go Checkboxes */}
                   <div className="manual-body-grid">
                     <div className="manual-actions-col">
                       <div className="manual-sub-kicker mono">STEP-BY-STEP ACTIONS</div>
@@ -1489,28 +1489,28 @@ export const SensorsAlphaView: React.FC<SensorsAlphaViewProps> = ({ githubUrl })
                       </ol>
                     </div>
 
-                    <div className={`heathkit-box ${isStepVerified ? 'passed' : ''}`}>
-                      <div className="heathkit-head">
-                        <span className="mono heathkit-kicker">HEATHKIT GO / NO-GO GATE</span>
-                        <span className={`mono heathkit-counter ${isStepVerified ? 'passed' : ''}`}>
-                          {isStepVerified ? 'STEP PASSED ✓' : `${stepCheckedCount} / ${step.heathkitChecks.length}`}
+                    <div className={`bench-check-box ${isStepVerified ? 'passed' : ''}`}>
+                      <div className="bench-check-head">
+                        <span className="mono bench-check-kicker">BENCH GO / NO-GO GATE</span>
+                        <span className={`mono bench-check-counter ${isStepVerified ? 'passed' : ''}`}>
+                          {isStepVerified ? 'STEP PASSED ✓' : `${stepCheckedCount} / ${step.benchChecks.length}`}
                         </span>
                       </div>
-                      <div className="heathkit-list">
-                        {step.heathkitChecks.map((chk) => {
+                      <div className="bench-check-list">
+                        {step.benchChecks.map((chk) => {
                           const isChecked = Boolean(variantChecks[chk.id]);
                           return (
-                            <label key={chk.id} className={`heathkit-row ${isChecked ? 'checked' : ''}`}>
+                            <label key={chk.id} className={`bench-check-row ${isChecked ? 'checked' : ''}`}>
                               <input
                                 type="checkbox"
                                 checked={isChecked}
-                                onChange={() => toggleHeathkitCheck(chk.id)}
-                                className="heathkit-native-cb"
+                                onChange={() => toggleBenchCheck(chk.id)}
+                                className="bench-check-native-cb"
                               />
-                              <span className="heathkit-box-icon" aria-hidden="true">
+                              <span className="bench-check-box-icon" aria-hidden="true">
                                 {isChecked && <Check size={14} strokeWidth={3} />}
                               </span>
-                              <span className="heathkit-text">{chk.text}</span>
+                              <span className="bench-check-text">{chk.text}</span>
                             </label>
                           );
                         })}
