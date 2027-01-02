@@ -1,6 +1,6 @@
 # GAIA Open Flux Chamber v1 (Rev 2 Alpha — Automated Bastviken Soil & Floating Wetland $\text{CO}_2$ / $\text{CH}_4$ Chamber)
 
-**An open-source, ~\$282–\$298 CO₂ core (~\$331–\$346 CO₂+CH₄, single-unit street price including dual-rail power, 2nd IP65 electronics pod, cables & conformal coat) automated closed accumulation flux chamber designed as a low-cost, high-spatial-replication complement to \$15,000–\$30,000 commercial laser analyzers—built for soil carbon scientists, wetland/permafrost field teams, regenerative agriculture researchers, and citizen ecologists.**
+**An open-source, ~\$336–\$351 CO₂ core (~\$385–\$400 CO₂+CH₄, verified Jan 2027 single-unit street price pre-tax/shipping, including dual-rail Pololu power, 2nd IP65 electronics pod, cables & conformal coat — see [`DESIGN_AND_BOM.md`](DESIGN_AND_BOM.md) for Build #1 pack-size & S&H notes) automated closed accumulation flux chamber designed as a low-cost, high-spatial-replication complement to \$15,000–\$30,000 commercial laser analyzers—built for soil carbon scientists, wetland/permafrost field teams, regenerative agriculture researchers, and citizen ecologists.**
 
 > [!CAUTION]
 > **MANDATORY ALPHA PRE-BENCH & LIFE-SAFETY NOTICE**
